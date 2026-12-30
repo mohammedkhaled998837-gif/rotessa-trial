@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-2022]
+        os: [ubuntu-24.04, macos-14, windows-2022]
         python: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -138,9 +138,13 @@ jobs:
         run: docker build -t rotessa:ci .
       - name: Smoke test the image
         run: |
+          set -euo pipefail
           docker run --rm rotessa:ci --version
-          docker run --rm rotessa:ci --db /tmp/smoke.db db init
-          docker run --rm rotessa:ci --db /tmp/smoke.db diag health
+          volume="rotessa-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker volume create "$volume"
+          trap 'docker volume rm "$volume"' EXIT
+          docker run --rm -v "$volume:/data" rotessa:ci db init
+          docker run --rm -v "$volume:/data" rotessa:ci diag health
 
   service:
     name: health endpoint answers
