@@ -253,7 +253,7 @@
     "test_note_lag.py": 7,
     "test_notes.py": 6,
     "test_notice_withdrawal.py": 7,
-    "test_observability.py": 4,
+    "test_observability.py": 5,
     "test_onboarding_wait.py": 6,
     "test_operator_day.py": 8,
     "test_overlaps.py": 8,
@@ -352,7 +352,7 @@
     "test_round_size.py": 6,
     "test_safeguarding_actions.py": 5,
     "test_service.py": 8,
-    "test_settings_consumed.py": 8,
+    "test_settings_consumed.py": 9,
     "test_short_visit_report.py": 9,
     "test_short_visits.py": 6,
     "test_skill_gap.py": 6,
@@ -449,5 +449,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2869
+  "total": 2871
 }
