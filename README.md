@@ -241,6 +241,25 @@ Every command accepts `--json`. Exit statuses and error codes are documented in
 
 See [.env.example](.env.example) for the same list with comments.
 
+The optional `sentry` extra uses `ROTESSA_SENTRY_DSN` when code calls
+`report_error()`. The CLI logs command failures locally and does not forward
+them automatically.
+
+## Monitoring with Docker Compose
+
+On a new volume, run `docker compose run --rm rotessa db init` first.
+Start the service with `docker compose up -d` and check
+`http://127.0.0.1:8080/healthz` on the Docker host. Compose publishes port
+8080 on loopback only. The server listens on `0.0.0.0` inside the container.
+
+For remote monitoring, put an authenticated HTTPS proxy on the host in front
+of `127.0.0.1:8080`. If the proxy runs on another machine, replace
+`127.0.0.1:8080:8080` in `docker-compose.yml` with the host's private address
+(for example, `192.168.1.10:8080:8080`), restrict access to the proxy and run
+`docker compose up -d` again. Anyone who can reach the port can read
+`/healthz`, `/readyz` and `/metrics` without signing in, including visit counts
+and outstanding balances. See [SECURITY.md](SECURITY.md#monitoring-access).
+
 ## Development
 
 ```bash

@@ -1,7 +1,7 @@
 """Time comes from a clock object, never from a bare ``datetime.now()``.
 
-Domain rules depend on the date: a hire that starts today, an invoice that
-falls overdue at midnight, a meter reading stamped when it was taken. Passing
+Domain rules depend on the date of a visit, the day an invoice falls
+overdue and the time a carer records a dose of medicine. Passing
 a clock in means those rules can be tested at any instant without patching
 the standard library, and it means the timezone is decided in one place.
 """

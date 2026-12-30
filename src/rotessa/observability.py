@@ -5,9 +5,8 @@ event name and named fields, so a log shipper can group by ``event`` and a
 human can still read it. Nothing is written unless the operator asked for it,
 because a CLI that chatters on stderr is a CLI people stop scripting.
 
-Error reporting is opt-in through ``HIRVEL_SENTRY_DSN``. Without the extra
-installed, or without a DSN, the reporter is a no-op that still records the
-failure locally, which is the behaviour a self-hosted tool should have.
+Error reporting is opt-in through ``ROTESSA_SENTRY_DSN``. Without the extra
+installed or a DSN, the reporter returns False so the caller can log locally.
 """
 
 from __future__ import annotations
@@ -52,7 +51,7 @@ def log_event(event: str, **fields: Any) -> None:
 
 def sentry_dsn() -> str | None:
     """The configured error-reporting endpoint, if any."""
-    dsn = os.environ.get("HIRVEL_SENTRY_DSN", "").strip()
+    dsn = os.environ.get("ROTESSA_SENTRY_DSN", "").strip()
     return dsn or None
 
 
@@ -105,21 +104,3 @@ def report_error(error: BaseException, *, context: dict[str, Any] | None = None)
         _attach(scope, context or {})
         sentry_sdk.capture_exception(error)
     return True
-
-
-def metrics_snapshot(database: object) -> dict[str, int]:
-    """Counters a monitoring system can scrape from the health endpoint."""
-    from rotessa.store.database import Database
-
-    if not isinstance(database, Database):
-        raise TypeError("metrics need a Database")
-    return {
-        "customers": database.scalar_int("SELECT count(*) FROM customers"),
-        "units": database.scalar_int("SELECT count(*) FROM units"),
-        "open_agreements": database.scalar_int(
-            "SELECT count(*) FROM agreements WHERE state IN ('draft', 'reserved', 'on_hire')"
-        ),
-        "unpaid_invoices": database.scalar_int(
-            "SELECT count(*) FROM invoices WHERE status IN ('issued', 'part_paid')"
-        ),
-    }

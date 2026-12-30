@@ -54,7 +54,7 @@ def _tighten_permissions(path: Path) -> None:
         except OSError as exc:
             raise StorageError(
                 f"cannot restrict permissions on {path}",
-                hint="Rotessa refuses to keep hire data in a world-readable file",
+                hint="Rotessa refuses to keep care records in a world-readable file",
                 context={"path": str(path)},
             ) from exc
 

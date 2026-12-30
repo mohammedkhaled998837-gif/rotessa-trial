@@ -48,6 +48,22 @@ to hide one.
 - **No encryption at rest.** Use an encrypted volume if the disk is not trusted.
 - **No redaction.** A backup contains everything the live database does.
 
+## Monitoring access
+
+The HTTP service has no sign-in. Anyone who can reach it can see database
+integrity, schema versions and audit status at `/healthz`, readiness at
+`/readyz` and aggregate client, carer, visit and invoice figures at `/metrics`.
+These include missed visits and the total amount owed. All three endpoints
+are read-only.
+
+Compose publishes `127.0.0.1:8080:8080`. Processes on the host and containers
+on the same Docker network can still reach the service. Keep the container's
+listener on `0.0.0.0`. To share monitoring, use an authenticated HTTPS proxy
+on the host. For an off-host proxy, restrict inbound traffic to that proxy,
+replace the loopback address in the Compose port mapping with the host's
+private IP and run `docker compose up -d`. A mapping of `8080:8080` publishes
+on all interfaces and lets anyone with network access bypass the proxy.
+
 ## Data minimisation
 
 Rotessa stores what a rota and an invoice need. It does not store clinical notes

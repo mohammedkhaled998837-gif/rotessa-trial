@@ -59,7 +59,7 @@ def new_id(
     instant: datetime,
     entropy: Callable[[int], bytes] | None = None,
 ) -> str:
-    """A prefixed, sortable identifier: ``cus_01JQ8Z...``.
+    """A prefixed, sortable identifier: ``cli_01JQ8Z...``.
 
     ``entropy`` is injected so a test can pin the random half; production
     callers leave it alone and get ``secrets``.

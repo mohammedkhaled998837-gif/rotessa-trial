@@ -56,15 +56,16 @@ rotessa db check
 rotessa db check --json
 ```
 
-`db check` reads the database rather than assuming it. It compares the schema version with the
-migrations this build knows, runs SQLite's page-level integrity check, walks the audit chain, and
-asks the database for every declared foreign key whether its parent row is still there.
+After a restore, check that the highest applied schema version matches this
+build, SQLite reports `ok` for database integrity, the audit chain verifies
+and every declared foreign key points to an existing record. `db check` exits
+with 0 when all four checks pass and 1 when any of them fails.
 
-The last of those is the one worth knowing about. Nothing in the desk can create a dangling
-reference through its normal writes, so a hit means something wrote around them, restored a
-partial copy, or deleted a parent and left its children behind. The output names the table that
-holds the break and how many rows it has, and the command exits non-zero so a script that checks
-a restore can refuse it.
+For example, a visit that refers to a missing client produces
+`references: 1 dangling, visits (1)`. The table named in the output holds the
+broken reference. In JSON, `references.dangling` gives the total number of
+violations and `references.by_table` gives the count for each affected table.
+Keep a failed restore out of use until you have checked the backup.
 
 ## Health and metrics
 
@@ -74,7 +75,8 @@ rotessa diag metrics    # counters for a monitoring system
 ```
 
 `diag health` checks the schema version, that the database answers, and that the
-audit chain still verifies. It is also the container healthcheck.
+audit chain still verifies. The image uses this command for its health check.
+Docker Compose probes `/healthz` instead.
 
 ## The audit trail
 
@@ -1132,7 +1134,7 @@ short every Monday, and only a weekday view says so. A weekday the agency does n
 keeps its row, so a five-day contract cannot read as a seven-day one.
 
 A margin says whether the work pays; it does not say whether the agency survives
-losing one customer. That is a separate question about the same billing:
+losing one funder. That is a separate question about the same billing:
 
 ```bash
 rotessa report concentration --from 2026-01-01 --to 2026-06-30
@@ -5001,10 +5003,11 @@ because a duplicate invoice or a double pay run is the expensive mistake.
 ## Running as a service
 
 ```bash
-rotessa serve --host 0.0.0.0 --port 8080
+rotessa serve --host 127.0.0.1 --port 8080
 ```
 
-Three endpoints, none of which writes:
+The service has no sign-in. See [monitoring access](../SECURITY.md#monitoring-access)
+before sharing these three read-only endpoints with other machines.
 
 | Endpoint | Answers | Status |
 | --- | --- | --- |

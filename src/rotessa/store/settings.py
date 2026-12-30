@@ -1,9 +1,9 @@
 """Settings and the gapless number sequences.
 
 Two kinds of configuration live here. ``settings`` is a key/value table for
-values an operator may change (default tax rate, business name). ``sequences``
-issues the next reference number for customers, agreements, invoices and
-credit notes.
+values an operator may change (default tax rate, agency name). ``sequences``
+tracks the next reference number for clients, funders, carers, invoices and
+pay runs.
 
 A number is taken inside the caller's write transaction, after re-reading the
 current value under the write lock, so two processes cannot issue the same
@@ -17,7 +17,7 @@ from rotessa.money import parse_rate_bp
 from rotessa.store.database import Database
 
 DEFAULT_SETTINGS: dict[str, str] = {
-    "agency.name": "Rotessa Hire Desk",
+    "agency.name": "Rotessa Home Care",
     "tax.default_bp": "0",
     "rota.period_days": "28",
     "visit.missed_grace_minutes": "120",
@@ -28,7 +28,6 @@ DEFAULT_SETTINGS: dict[str, str] = {
 SEQUENCE_CLIENT = "client"
 SEQUENCE_FUNDER = "funder"
 SEQUENCE_CARER = "carer"
-SEQUENCE_INVOICE = "invoice"
 SEQUENCE_INVOICE = "invoice"
 SEQUENCE_PAY_RUN = "pay_run"
 

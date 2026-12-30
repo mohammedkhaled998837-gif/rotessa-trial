@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import sys
 import types
+from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -45,7 +47,26 @@ def fake_sdk(openers: tuple[str, ...], *, captures: list[BaseException]) -> type
 
 @pytest.fixture
 def dsn(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HIRVEL_SENTRY_DSN", "https://example.invalid/1")
+    monkeypatch.setenv("ROTESSA_SENTRY_DSN", "https://example.invalid/1")
+
+
+def test_reporter_reads_the_documented_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    (name,) = [
+        line.partition("=")[0]
+        for line in example.read_text(encoding="utf-8").splitlines()
+        if "_SENTRY_DSN=" in line and not line.startswith("#")
+    ]
+    endpoint = "https://example.invalid/42"
+    monkeypatch.setenv(name, endpoint)
+    sdk = fake_sdk((), captures=[])
+    initialise = Mock()
+    monkeypatch.setattr(sdk, "init", initialise)
+    monkeypatch.setitem(sys.modules, "sentry_sdk", sdk)
+
+    assert observability.sentry_dsn() == endpoint
+    assert observability.report_error(ValueError("boom")) is True
+    initialise.assert_called_once_with(dsn=endpoint, traces_sample_rate=0.0)
 
 
 @pytest.mark.parametrize("opener", observability.SCOPE_OPENERS)
@@ -72,13 +93,13 @@ def test_a_version_without_a_scope_opener_still_reports(
 
 
 def test_no_configured_endpoint_reports_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("HIRVEL_SENTRY_DSN", raising=False)
+    monkeypatch.delenv("ROTESSA_SENTRY_DSN", raising=False)
 
     assert observability.report_error(ValueError("boom")) is False
 
 
 def test_a_missing_extra_reports_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HIRVEL_SENTRY_DSN", "https://example.invalid/1")
+    monkeypatch.setenv("ROTESSA_SENTRY_DSN", "https://example.invalid/1")
     monkeypatch.setitem(sys.modules, "sentry_sdk", None)
 
     assert observability.report_error(ValueError("boom")) is False

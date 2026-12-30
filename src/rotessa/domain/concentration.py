@@ -1,7 +1,7 @@
 """How much of the billing one funder carries, and what losing them would cost.
 
 A margin says whether the work pays; a cash gap says when the money arrives. Neither
-says whether the agency survives losing one customer, which is the question a board
+says whether the agency survives losing one funder, which is the question a board
 asks about a contract that has quietly grown. The shares here are read from the
 invoices a window issued, and they are counted in basis points so that adding three
 of them up cannot drift by a rounding step.

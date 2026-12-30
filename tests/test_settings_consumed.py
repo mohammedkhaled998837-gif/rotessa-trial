@@ -8,6 +8,7 @@ guard against that, one test per setting in ``DEFAULT_SETTINGS``.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +19,7 @@ from rotessa.errors import RuleError
 from rotessa.specs.enums import VisitState
 from rotessa.store import settings as settings_store
 from rotessa.store.database import Database
+from rotessa.store.migrations import apply_migrations
 from tests.factories import a_visit
 
 CLOCK = FrozenClock(datetime(2026, 3, 2, 9, 30, tzinfo=timezone.utc))
@@ -26,6 +28,23 @@ MONDAY = date(2026, 3, 2)
 
 def set_value(database: Database, key: str, value: str) -> None:
     settings_store.set_setting(database, key, value, updated_at="2026-03-02T09:00:00Z")
+
+
+def test_old_agency_and_migration_names_survive_reopening(tmp_path: Path) -> None:
+    path = tmp_path / "rotessa.db"
+    stamp = "2026-03-02T09:00:00Z"
+    first_name = "SELECT name FROM schema_migrations WHERE version = 1"
+    with Database.open(path) as database:
+        apply_migrations(database, applied_at=stamp)
+        assert settings_store.agency_name(database) == "Rotessa Home Care"
+        assert database.scalar(first_name) == "core home care"
+        set_value(database, "agency.name", "Rotessa Hire Desk")
+        database.execute("UPDATE schema_migrations SET name = 'core hire desk' WHERE version = 1")
+
+    with Database.open(path) as reopened:
+        assert apply_migrations(reopened, applied_at=stamp) == []
+        assert settings_store.agency_name(reopened) == "Rotessa Hire Desk"
+        assert reopened.scalar(first_name) == "core hire desk"
 
 
 def test_every_documented_setting_is_used_somewhere() -> None:

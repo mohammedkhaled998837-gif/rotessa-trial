@@ -59,7 +59,7 @@ class Migration:
 
 
 MIGRATIONS: tuple[Migration, ...] = (
-    Migration(version=1, name="core hire desk", statements=MIGRATION_1_STATEMENTS),
+    Migration(version=1, name="core home care", statements=MIGRATION_1_STATEMENTS),
     Migration(version=2, name="funder rate schedule", statements=MIGRATION_2_STATEMENTS),
     Migration(version=3, name="medication record", statements=MIGRATION_3_STATEMENTS),
     Migration(version=4, name="credit notes", statements=MIGRATION_4_STATEMENTS),
