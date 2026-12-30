@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -38,6 +39,13 @@ def record(tool, tmp_path: Path, **fields) -> Path:
     return path
 
 
+def make_interpreter(environment: Path) -> Path:
+    python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    python.parent.mkdir(parents=True)
+    python.touch()
+    return python
+
+
 def test_without_a_record_the_check_refuses(tool, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(tool, "RECORD", tmp_path / "nothing.json")
     monkeypatch.setattr(tool, "head", lambda: "aaaa")
@@ -47,8 +55,7 @@ def test_without_a_record_the_check_refuses(tool, tmp_path: Path, monkeypatch) -
 
 def test_a_record_for_another_commit_is_refused(tool, tmp_path: Path, monkeypatch) -> None:
     path = record(tool, tmp_path, head="bbbb", environment=str(tmp_path / "env"))
-    (tmp_path / "env" / "bin").mkdir(parents=True)
-    (tmp_path / "env" / "bin" / "python").write_text("", encoding="utf-8")
+    make_interpreter(tmp_path / "env")
     monkeypatch.setattr(tool, "RECORD", path)
     monkeypatch.setattr(tool, "head", lambda: "aaaa")
 
@@ -65,9 +72,7 @@ def test_a_record_whose_environment_is_gone_is_refused(tool, tmp_path: Path, mon
 
 def test_the_suite_runs_in_the_recorded_interpreter(tool, tmp_path: Path, monkeypatch) -> None:
     environment = tmp_path / "env"
-    (environment / "bin").mkdir(parents=True)
-    python = environment / "bin" / "python"
-    python.write_text("", encoding="utf-8")
+    python = make_interpreter(environment)
     monkeypatch.setattr(
         tool, "RECORD", record(tool, tmp_path, head="aaaa", environment=str(environment))
     )
@@ -86,8 +91,7 @@ def test_the_suite_runs_in_the_recorded_interpreter(tool, tmp_path: Path, monkey
 
 def test_a_red_suite_is_the_status_the_gate_sees(tool, tmp_path: Path, monkeypatch) -> None:
     environment = tmp_path / "env"
-    (environment / "bin").mkdir(parents=True)
-    (environment / "bin" / "python").write_text("", encoding="utf-8")
+    make_interpreter(environment)
     monkeypatch.setattr(
         tool, "RECORD", record(tool, tmp_path, head="aaaa", environment=str(environment))
     )

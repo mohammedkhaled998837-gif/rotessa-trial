@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sqlite3
 from pathlib import Path
@@ -172,9 +173,10 @@ def handle_backup(ctx: CliContext, args: argparse.Namespace) -> int:
         target.close()
     destination.chmod(0o600)
     size = destination.stat().st_size
+    permissions = "Windows ACL" if os.name == "nt" else "mode 0600"
     ctx.emit(
         {"path": str(destination), "bytes": size},
-        f"backup written to {destination} ({size} bytes, mode 0600)",
+        f"backup written to {destination} ({size} bytes, {permissions})",
     )
     return 0
 

@@ -9,9 +9,8 @@ Three promises this module keeps, because the domain layer relies on them:
 * **Nested calls join the outer transaction.** A repository method can call
   another that writes without opening a second transaction, so a partial
   write can never be committed on its own.
-* **The database file is private.** A new database is created ``0600``, and an
-  existing one whose mode is wider is tightened on open, because hire data
-  carries customer names and money.
+* **Database permissions.** On POSIX a new database gets mode ``0600`` and a
+  wider mode is tightened on open. On Windows the file's ACL controls access.
 """
 
 from __future__ import annotations
@@ -38,10 +37,6 @@ _PRIVATE_MODE = 0o600
 
 
 def _tighten_permissions(path: Path) -> None:
-    if os.name == "nt":
-        # Windows has no POSIX mode bits: every file there reads back as world-accessible, so
-        # the check would refuse every database. The file's own ACL is the control on Windows.
-        return
     try:
         current = path.stat().st_mode & 0o777
     except OSError as exc:
@@ -50,6 +45,9 @@ def _tighten_permissions(path: Path) -> None:
             hint="check that the directory exists and is readable",
             context={"path": str(path)},
         ) from exc
+    if os.name == "nt":
+        # Windows uses ACLs, so only the file inspection above applies.
+        return
     if current & 0o077:
         try:
             path.chmod(_PRIVATE_MODE)

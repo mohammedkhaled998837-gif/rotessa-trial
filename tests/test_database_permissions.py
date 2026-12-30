@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import stat
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -22,25 +24,35 @@ def test_a_world_readable_file_is_tightened(tmp_path: Path):
     path = tmp_path / "desk.db"
     path.write_bytes(b"")
     path.chmod(0o644)
+    before = stat.S_IMODE(path.stat().st_mode)
     database_module._tighten_permissions(path)
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    # Windows uses ACLs and leaves the file mode unchanged.
+    expected = before if os.name == "nt" else 0o600
+    assert stat.S_IMODE(path.stat().st_mode) == expected
 
 
 def test_a_private_file_is_left_alone(tmp_path: Path):
     path = tmp_path / "desk.db"
     path.write_bytes(b"")
     path.chmod(0o600)
+    before = stat.S_IMODE(path.stat().st_mode)
     database_module._tighten_permissions(path)
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    # Windows uses ACLs and leaves the file mode unchanged.
+    expected = before if os.name == "nt" else 0o600
+    assert stat.S_IMODE(path.stat().st_mode) == expected
 
 
 def test_the_check_is_skipped_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     path = tmp_path / "desk.db"
     path.write_bytes(b"")
     path.chmod(0o644)
-    monkeypatch.setattr(os, "name", "nt")
-    database_module._tighten_permissions(path)
-    assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    # Windows cannot represent 0644, so check the actual mode and the absence of chmod.
+    expected = stat.S_IMODE(path.stat().st_mode) if os.name == "nt" else 0o644
+    monkeypatch.setattr(database_module, "os", SimpleNamespace(name="nt"))
+    with patch.object(Path, "chmod") as chmod:
+        database_module._tighten_permissions(path)
+        chmod.assert_not_called()
+    assert stat.S_IMODE(path.stat().st_mode) == expected
 
 
 def test_a_missing_file_is_refused(tmp_path: Path):

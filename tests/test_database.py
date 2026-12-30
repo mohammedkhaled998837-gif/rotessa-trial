@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
+import stat
+import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -17,17 +20,29 @@ def db_path(tmp_path: Path) -> Path:
 
 
 def test_new_database_file_is_private(db_path: Path) -> None:
-    with Database.open(db_path) as database:
-        database.execute("CREATE TABLE t (x INTEGER)")
-    assert db_path.stat().st_mode & 0o777 == 0o600
+    with patch.object(Path, "chmod", autospec=True, side_effect=Path.chmod) as chmod:
+        with Database.open(db_path) as database:
+            database.execute("CREATE TABLE t (x INTEGER)")
+        chmod.assert_any_call(db_path, 0o600)
+    if sys.platform == "win32":
+        # Windows chmod controls the read-only flag, while ACLs govern access.
+        assert not db_path.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+        assert db_path.is_file()
+    else:
+        assert db_path.stat().st_mode & 0o777 == 0o600
 
 
 def test_existing_world_readable_database_is_tightened(db_path: Path) -> None:
     sqlite3.connect(str(db_path)).close()
     db_path.chmod(0o644)
+    before = db_path.stat().st_mode
     with Database.open(db_path):
         pass
-    assert db_path.stat().st_mode & 0o777 == 0o600
+    if sys.platform == "win32":
+        # Existing files keep their Windows permissions, with no POSIX tightening.
+        assert db_path.stat().st_mode == before
+    else:
+        assert db_path.stat().st_mode & 0o777 == 0o600
 
 
 def test_open_refuses_a_missing_directory(tmp_path: Path) -> None:
