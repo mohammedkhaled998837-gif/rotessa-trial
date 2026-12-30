@@ -81,7 +81,34 @@ def carer_rate(row: RowLike) -> CarerRate:
 
 
 def insert(database: Database, schedule: Schedule, values: tuple[object, ...]) -> None:
-    insert_row(database, schedule.table, schedule.columns, values)
+    with database.transaction():
+        _check_periods(database, schedule, str(values[1]), str(values[2]))
+        insert_row(database, schedule.table, schedule.columns, values)
+
+
+def _check_periods(database: Database, schedule: Schedule, owner_id: str, start: str) -> None:
+    """A rate applies until the next scheduled start. Protect withdrawn runs as well."""
+    if schedule == FUNDER_SCHEDULE:
+        table, label, reference = "invoices", "invoice", "number"
+    else:
+        table, label, reference = "pay_lines", "pay run", "period_start || '..' || period_end"
+    row = database.query_one(
+        f"""WITH boundary AS (
+                SELECT min(effective_from) AS next_day FROM {schedule.table}
+                WHERE {schedule.owner_column} = ? AND effective_from > ?
+            )
+            SELECT {reference} AS ref FROM {table}, boundary
+            WHERE {schedule.owner_column} = ? AND period_end >= ?
+            AND (next_day IS NULL OR period_start < next_day)
+            ORDER BY period_start, id LIMIT 1""",
+        (owner_id, start, owner_id, start),
+    )
+    if row is not None:
+        raise InputError(
+            f"the rate would change work covered by {label} {row['ref']}",
+            hint="choose a start day outside already billed or run periods",
+            context={"effective_from": start},
+        )
 
 
 def schedule_for(

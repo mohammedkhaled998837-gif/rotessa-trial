@@ -72,8 +72,8 @@ def test_a_void_invoice_is_not_an_invoice(database: Database, seeded: None) -> N
 
     report = invoice_size.invoice_size(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert report.invoices == 0
-    assert report.months[0].average_cents == 0
+    assert report.invoices == 1
+    assert report.months[0].average_cents == 24_000
 
 
 def test_a_quiet_month_keeps_its_row(database: Database, seeded: None) -> None:

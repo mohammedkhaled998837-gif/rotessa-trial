@@ -17,10 +17,9 @@ from rotessa.domain import collection_reports, money_groups, money_reports
 from rotessa.domain import instalments as instalment_rules
 from rotessa.domain import refunds as refund_rules
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
 from rotessa.store import credits as credit_store
+from rotessa.store import ledger
 from rotessa.store import payments as payment_store
-from rotessa.store import refunds as refund_store
 from rotessa.store import retention as retention_store
 from rotessa.store.database import Database
 
@@ -71,20 +70,9 @@ def cash_by_month(database: Database, *, start: date, end: date) -> list[CashMon
     while first <= end:
         months[first] = [0, 0, 0]
         first = _next_month(first)
-    for invoice in billing_store.list_invoices(database):
-        if invoice.issued_on is None or invoice.state.value == "void":
-            continue
-        bucket = months.get(_month_start(invoice.issued_on))
-        if bucket is not None:
-            bucket[0] += invoice.total_cents
-    for row in payment_store.received_between(database, start=start, end=end):
-        bucket = months.get(_month_start(date.fromisoformat(str(row["day_on"]))))
-        if bucket is not None:
-            bucket[1] += int(str(row["amount"]))
-    for row in refund_store.sent_between(database, start=start, end=end):
-        bucket = months.get(_month_start(date.fromisoformat(str(row["day_on"]))))
-        if bucket is not None:
-            bucket[2] += int(str(row["amount"]))
+    for row in ledger.movements_between(database, start=start, end=end):
+        month = date.fromisoformat(row["month"] + "-01")
+        months[month] = [row["invoiced"] - row["credited"], row["received"], row["refunded"]]
     return [
         CashMonth(
             month_start=month,
@@ -314,7 +302,9 @@ def chases_by_month(
     return money_groups.group_by_month((row.due_on, row.due_cents) for row in rows)
 
 
-def retention_by_funder(database: Database, *, as_of: date) -> list[money_groups.FunderTotal]:
+def retention_by_funder(
+    database: Database, *, as_of: date, funder_reference: str | None = None
+) -> list[money_groups.FunderTotal]:
     """The retention still held, added up per funder.
 
     The age bands say how long the money has waited; this says whose money it is, which
@@ -323,6 +313,8 @@ def retention_by_funder(database: Database, *, as_of: date) -> list[money_groups
     """
     totals: dict[str, list[int]] = {}
     for row in retention_store.retained_held(database, as_of=as_of):
+        if funder_reference and row["funder"] != funder_reference.strip().upper():
+            continue
         entry = totals.setdefault(str(row["funder"]), [0, 0])
         entry[0] += 1
         entry[1] += int(str(row["retained_cents"]))
@@ -347,7 +339,7 @@ def disputes_by_month(
 
 
 def retention_by_month(
-    database: Database, *, start: date, end: date
+    database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[money_groups.MonthTotal]:
     """The retention taken off invoices, by the month they were issued.
 
@@ -358,6 +350,7 @@ def retention_by_month(
     return money_groups.group_by_month(
         (date.fromisoformat(str(row["issued_on"])), int(str(row["retained_cents"])))
         for row in retention_store.retained_between(database, start=start, end=end)
+        if not funder_reference or row["funder"] == funder_reference.strip().upper()
     )
 
 

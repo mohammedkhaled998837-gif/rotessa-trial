@@ -31,6 +31,7 @@ def handle_pay_run_trend(ctx: CliContext, args: argparse.Namespace) -> int:
                 "carers": row.carers,
                 "minutes": row.minutes,
                 "amount_cents": row.amount_cents,
+                "voided_cents": row.voided_cents,
                 "average_cents": row.average_cents,
             }
             for row in report.rows

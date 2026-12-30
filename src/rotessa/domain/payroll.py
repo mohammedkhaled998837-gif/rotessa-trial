@@ -14,6 +14,7 @@ from rotessa.domain import rates
 from rotessa.domain.base import Clock, InputError, RuleError, journal, new_id
 from rotessa.domain.funding import charge_for, delivered_minutes
 from rotessa.domain.parties import require_carer
+from rotessa.domain.timeline import refuse_future
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store import rates as rate_store
@@ -182,6 +183,12 @@ def mark_paid(
     """
     _check_period(period_start, period_end)
     day = paid_on or clock.today()
+    refuse_future(
+        day,
+        today=clock.today(),
+        field="paid_on",
+        message="a pay run payment cannot be dated in the future",
+    )
     live = _live_run(database, period_start, period_end)
     outstanding = [line for line in live if line.paid_on is None]
     if not outstanding:
@@ -254,23 +261,23 @@ def run_pay(
 ) -> list[PayLine]:
     """Create a pay line per carer for the visits they completed."""
     _check_period(period_start, period_end)
-    existing = pay_line_store.pay_lines_for_period(
-        database, period_start=period_start, period_end=period_end
-    )
-    if existing:
-        raise RuleError(
-            "that pay period has already been run",
-            hint="pay lines are created once per period; void the run instead of repeating it",
-            context={"period": f"{period_start.isoformat()}..{period_end.isoformat()}"},
-        )
-    completed = visit_store.completed_between(database, start=period_start, end=period_end)
-    by_carer: dict[str, list[Visit]] = {}
-    for visit in completed:
-        if visit.carer_id is None:
-            continue
-        by_carer.setdefault(visit.carer_id, []).append(visit)
-    lines: list[PayLine] = []
     with database.transaction():
+        existing = pay_line_store.pay_lines_for_period(
+            database, period_start=period_start, period_end=period_end
+        )
+        if existing:
+            raise RuleError(
+                "that pay period has already been run",
+                hint="pay lines are created once per period; void the run instead of repeating it",
+                context={"period": f"{period_start.isoformat()}..{period_end.isoformat()}"},
+            )
+        completed = visit_store.completed_between(database, start=period_start, end=period_end)
+        by_carer: dict[str, list[Visit]] = {}
+        for visit in completed:
+            if visit.carer_id is None:
+                continue
+            by_carer.setdefault(visit.carer_id, []).append(visit)
+        lines: list[PayLine] = []
         now = clock.now()
         for carer_id, visits in sorted(by_carer.items()):
             carer = carer_store.get(database, carer_id)

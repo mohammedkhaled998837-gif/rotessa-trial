@@ -15,8 +15,9 @@ from rotessa.domain import invoice_tax
 from rotessa.errors import InputError
 from rotessa.specs.enums import InvoiceState
 from rotessa.store import billing as billing_store
+from rotessa.store import credits as credit_store
 from rotessa.store.database import Database
-from rotessa.store.records import Invoice
+from rotessa.store.records import CreditNote, Invoice
 from tests.cli_harness import json_ok, run, seed
 from tests.factories import FUNDER_ID, Window
 
@@ -100,7 +101,8 @@ def test_a_void_invoice_charged_nothing(database: Database, seeded: None) -> Non
         state=InvoiceState.VOID,
     )
 
-    assert invoice_tax.invoice_tax(database, **WINDOW).months == ()
+    months = invoice_tax.invoice_tax(database, **WINDOW).months
+    assert [(m.total_cents, m.tax_cents) for m in months] == [(24_000, 4_000)]
 
 
 def test_a_backwards_window_is_refused(database: Database, seeded: None) -> None:
@@ -145,4 +147,18 @@ def test_a_credit_takes_its_share_of_the_tax_off_the_liability(
 
     report = invoice_tax.invoice_tax(database, **WINDOW)
 
-    assert report.months[0].tax_cents == 5_400
+    # The running balance alone cannot date a credit. A dated note can.
+    assert report.months[0].tax_cents == 6_000
+    credit_store.insert(
+        database,
+        CreditNote(
+            id="note",
+            invoice_id="inv_INV-0001",
+            amount_cents=3_300,
+            reason="adjustment",
+            issued_on=date(2026, 3, 25),
+            created_by="billing",
+            created_at=CLOCK.now(),
+        ),
+    )
+    assert invoice_tax.invoice_tax(database, **WINDOW).months[0].tax_cents == 5_400

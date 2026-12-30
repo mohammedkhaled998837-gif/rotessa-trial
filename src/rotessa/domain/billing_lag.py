@@ -15,7 +15,7 @@ from datetime import date
 from statistics import median
 
 from rotessa.errors import InputError
-from rotessa.store import billing_reports
+from rotessa.store import billing, billing_reports
 from rotessa.store.database import Database
 
 
@@ -29,14 +29,14 @@ class FunderLag:
     billed_cents: int
 
     @property
-    def median_days(self) -> int:
+    def median_days(self) -> int | None:
         """The middle wait of the contract's invoices."""
-        return round(median(self.lag_days))
+        return round(median(self.lag_days)) if self.lag_days else None
 
     @property
-    def worst_days(self) -> int:
+    def worst_days(self) -> int | None:
         """The longest any of the contract's invoices waited."""
-        return max(self.lag_days)
+        return max(self.lag_days, default=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,13 +65,12 @@ def billing_lag(database: Database, *, start: date, end: date) -> BillingLag:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    waits: dict[str, list[int]] = {}
-    billed: dict[str, int] = {}
-    for funder, period_end, issued_on, total in billing_reports.issued_by_funder(
-        database, start=start, end=end
+    billed = dict(billing.billed_by_funder(database, start=start, end=end))
+    waits: dict[str, list[int]] = {reference: [] for reference in billed}
+    for funder, period_end, issued_on, _ in billing_reports.issued_by_funder(
+        database, start=start, end=end, issues_only=True
     ):
-        waits.setdefault(funder, []).append((issued_on - period_end).days)
-        billed[funder] = billed.get(funder, 0) + total
+        waits[funder].append((issued_on - period_end).days)
     rows = [
         FunderLag(
             funder_reference=funder,
@@ -82,5 +81,14 @@ def billing_lag(database: Database, *, start: date, end: date) -> BillingLag:
         for funder, days in waits.items()
     ]
     return BillingLag(
-        rows=tuple(sorted(rows, key=lambda row: (-row.median_days, row.funder_reference)))
+        rows=tuple(
+            sorted(
+                rows,
+                key=lambda row: (
+                    row.median_days is None,
+                    -(row.median_days or 0),
+                    row.funder_reference,
+                ),
+            )
+        )
     )

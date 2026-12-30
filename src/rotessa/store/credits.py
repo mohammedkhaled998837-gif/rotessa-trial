@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from sqlite3 import Row
 
+from rotessa.store import ledger
 from rotessa.store.coerce import day, instant, store_day, store_instant
 from rotessa.store.database import Database
 from rotessa.store.records import CreditNote
@@ -57,10 +58,14 @@ def total(database: Database, invoice_id: str) -> int:
 
 
 def between(database: Database, *, start: date, end: date) -> list[CreditNote]:
-    rows = database.query_all(
-        f"SELECT {_COLUMNS} FROM credit_notes WHERE issued_on BETWEEN ? AND ? "
-        "ORDER BY issued_on, id",
-        (store_day(start), store_day(end)),
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT t.* FROM movements m JOIN credit_notes t ON t.id = m.event_id
+        WHERE m.kind = 'credit' ORDER BY m.day_on, m.event_id
+    """,
     )
     return records(rows, to_record)
 
@@ -71,14 +76,14 @@ def between_by_funder(database: Database, *, start: date, end: date) -> list[Row
     The note itself names an invoice rather than a funder, so the join happens here
     rather than in a report that would then make a second trip per row.
     """
-    return database.query_all(
-        "SELECT f.reference AS funder, count(*) AS notes, sum(c.amount_cents) AS amount "
-        "FROM credit_notes c "
-        "JOIN invoices i ON i.id = c.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE c.issued_on BETWEEN ? AND ? "
-        "GROUP BY f.reference ORDER BY sum(c.amount_cents) DESC, f.reference",
-        (store_day(start), store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT funder, count(*) AS notes, -sum(amount) AS amount FROM movements
+        WHERE kind = 'credit' GROUP BY funder ORDER BY amount DESC, funder
+    """,
     )
 
 

@@ -53,6 +53,10 @@ def test_an_early_payment_is_early(database: Database, issued: str) -> None:
     rows = payment_behaviour.payment_behaviour(
         database, start=date(2026, 3, 1), end=date(2026, 3, 31)
     )
+    assert rows == []
+    rows = payment_behaviour.payment_behaviour(
+        database, start=date(2026, 4, 1), end=date(2026, 4, 30)
+    )
 
     assert (rows[0].settled, rows[0].early, rows[0].late) == (1, 1, 0)
     assert rows[0].average_days == -7
@@ -63,6 +67,10 @@ def test_a_late_payment_is_late(database: Database, issued: str) -> None:
 
     rows = payment_behaviour.payment_behaviour(
         database, start=date(2026, 3, 1), end=date(2026, 3, 31)
+    )
+    assert rows == []
+    rows = payment_behaviour.payment_behaviour(
+        database, start=date(2026, 4, 1), end=date(2026, 4, 30)
     )
 
     assert rows[0].late == 1
@@ -75,6 +83,10 @@ def test_a_payment_on_the_due_date_is_on_time(database: Database, issued: str) -
 
     rows = payment_behaviour.payment_behaviour(
         database, start=date(2026, 3, 1), end=date(2026, 3, 31)
+    )
+    assert rows == []
+    rows = payment_behaviour.payment_behaviour(
+        database, start=date(2026, 4, 1), end=date(2026, 4, 30)
     )
 
     assert (rows[0].on_time, rows[0].early, rows[0].late) == (1, 0, 0)
@@ -106,6 +118,10 @@ def test_the_report_reads_from_the_command_line(
         capsys, "report", "payment-behaviour", "--from", "2026-03-01", "--to", "2026-03-31"
     )
 
+    assert rows == []
+    rows = json_ok(
+        capsys, "report", "payment-behaviour", "--from", "2026-04-01", "--to", "2026-04-30"
+    )
     assert rows[0]["funder"] == "FUN-001"
     assert rows[0]["early"] == 1
 

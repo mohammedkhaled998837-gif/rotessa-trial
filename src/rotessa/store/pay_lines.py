@@ -7,11 +7,12 @@ file holding both was the largest in the tree.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, tzinfo
 from sqlite3 import Row
 
 from rotessa.clock import UTC
-from rotessa.store import coerce
+from rotessa.store import coerce, ledger
 from rotessa.store.database import Database
 from rotessa.store.records import PayLine
 from rotessa.store.rows import RowLike
@@ -112,11 +113,18 @@ def mark_paid(
 
 
 def unpaid_pay_lines(database: Database, *, as_of: date) -> list[PayLine]:
-    """Live lines with no payment recorded, oldest period first."""
-    rows = database.query_all(
-        "SELECT * FROM pay_lines WHERE voided_at IS NULL AND paid_on IS NULL "
-        "AND period_end <= ? ORDER BY period_start, carer_id",
-        (as_of.isoformat(),),
+    """Pay periods still owed on the named date, oldest period first."""
+    rows = ledger.movements(
+        database,
+        end=as_of,
+        payroll=True,
+        select="""
+            SELECT p.* FROM pay_lines p
+            JOIN (SELECT id FROM movements GROUP BY id HAVING sum(direction) > 0) m
+              ON m.id = p.id
+            WHERE p.period_end <= ? ORDER BY p.period_start, p.carer_id
+        """,
+        parameters=(as_of.isoformat(),),
     )
     return [pay_line_to_record(row) for row in rows]
 
@@ -141,9 +149,13 @@ def voided_between(
     a line withdrawn after local midnight belongs to the morning it was withdrawn, not to the
     evening before it in UTC.
     """
-    rows = database.query_all(
-        "SELECT voided_at, carer_id, minutes, amount_cents, void_reason FROM pay_lines "
-        "WHERE voided_at IS NOT NULL ORDER BY voided_at, carer_id"
+    rows = ledger.movements(
+        database,
+        payroll=True,
+        select="""
+            SELECT voided_at, number AS carer_id, -minutes AS minutes, -amount AS amount_cents,
+                   void_reason FROM movements WHERE kind = 'void' ORDER BY voided_at, number
+        """,
     )
     kept = [
         row
@@ -180,6 +192,43 @@ def covering_between(database: Database, *, start: date, end: date) -> list[PayL
         (end.isoformat(), start.isoformat()),
     )
     return [pay_line_to_record(row) for row in rows]
+
+
+@dataclass(frozen=True, slots=True)
+class PayMovement:
+    """One change to carer pay. Costs and hours reverse together."""
+
+    day_on: date
+    period_end: date
+    carer_id: str
+    kind: str
+    minutes: int
+    amount_cents: int
+
+
+def pay_movements(
+    database: Database, *, start: date, end: date, include_payments: bool = False
+) -> list[PayMovement]:
+    """Accruals and withdrawals, plus transfers when reconciling unpaid pay."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        payroll=True,
+        select="SELECT * FROM movements WHERE kind <> 'payment' OR ? ORDER BY day_on, seq, number",
+        parameters=(include_payments,),
+    )
+    return [
+        PayMovement(
+            date.fromisoformat(row["day_on"]),
+            date.fromisoformat(row["period_end"]),
+            row["number"],
+            row["kind"],
+            row["minutes"],
+            row["amount"],
+        )
+        for row in rows
+    ]
 
 
 def pay_lines_in(database: Database, *, start: date, end: date) -> list[PayLine]:

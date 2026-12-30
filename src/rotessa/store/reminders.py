@@ -53,11 +53,11 @@ def for_invoice(database: Database, invoice_id: str) -> list[InvoiceReminder]:
     return records(rows, to_record)
 
 
-def last_sent_on(database: Database, invoice_id: str) -> str | None:
+def last_sent_on(database: Database, invoice_id: str, *, as_of: date = date.max) -> str | None:
     """The most recent day a reminder went out, as stored, or ``None``."""
     row = database.query_one(
-        "SELECT MAX(sent_on) AS last FROM invoice_reminders WHERE invoice_id = ?",
-        (invoice_id,),
+        "SELECT MAX(sent_on) AS last FROM invoice_reminders WHERE invoice_id = ? AND sent_on <= ?",
+        (invoice_id, as_of.isoformat()),
     )
     if row is None or row["last"] is None:
         return None

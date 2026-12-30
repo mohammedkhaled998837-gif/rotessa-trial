@@ -16,11 +16,11 @@ from rotessa.domain.funding import ClientBilling, draft_for_funder, effective_ra
 # The invoice page and the tax report both read this share; it is re-exported here because
 # callers have always found it beside the builder.
 from rotessa.domain.tax_share import tax_after_credits  # noqa: F401
-from rotessa.money import apply_rate_bp
+from rotessa.domain.timeline import refuse_future
 from rotessa.specs.enums import InvoiceState
 from rotessa.specs.transitions import INVOICE_MOVES, require_transition
 from rotessa.store import billing as billing_store
-from rotessa.store import billing_reports
+from rotessa.store import billing_reports, pricing
 from rotessa.store import notices as notice_store
 from rotessa.store import parties as party_store
 from rotessa.store.coerce import store_instant
@@ -37,47 +37,53 @@ def build_invoice(
     period_start: date,
     period_end: date,
     actor: str,
-    tax_bp: int = 0,
+    tax_bp: int | None = None,
+    tax_reason: str | None = None,
+    description: str | None = None,
 ) -> Invoice:
     """Create the draft invoice for a funder's period."""
-    funder = party_store.find_funder(database, funder_reference)
-    if funder is None:
-        raise InputError("no funder with that reference", context={"reference": funder_reference})
-    arrears.refuse_when_at_limit(database, funder, as_of=clock.today())
-    existing = billing_reports.overlapping_period_invoice(
-        database, funder_id=funder.id, period_start=period_start, period_end=period_end
-    )
-    if existing is not None:
-        raise RuleError(
-            "that period overlaps an invoice that already exists",
-            hint=(
-                f"invoice {existing.number} covers "
-                f"{existing.period_start.isoformat()}..{existing.period_end.isoformat()}; "
-                "void it first, or bill a period that does not share a day with it"
-            ),
-            context={
-                "funder": funder.reference,
-                "invoice": existing.number,
-                "invoice_period": (
-                    f"{existing.period_start.isoformat()}..{existing.period_end.isoformat()}"
-                ),
-            },
-        )
-    draft = draft_for_funder(
-        database,
-        funder_reference=funder.reference,
-        period_start=period_start,
-        period_end=period_end,
-        tax_bp=tax_bp,
-    )
-    if not draft.lines:
-        raise RuleError(
-            "there is nothing to invoice for that period",
-            hint="no completed visits were delivered to this funder",
-            context={"funder": funder.reference},
-        )
-    retained = apply_rate_bp(draft.subtotal_cents, funder.retained_bp)
     with database.transaction():
+        funder = party_store.find_funder(database, funder_reference)
+        if funder is None:
+            raise InputError(
+                "no funder with that reference", context={"reference": funder_reference}
+            )
+        arrears.refuse_when_at_limit(database, funder, as_of=clock.today())
+        existing = billing_reports.overlapping_period_invoice(
+            database, funder_id=funder.id, period_start=period_start, period_end=period_end
+        )
+        if existing is not None:
+            raise RuleError(
+                "that period overlaps an invoice that already exists",
+                hint=(
+                    f"invoice {existing.number} covers "
+                    f"{existing.period_start.isoformat()}..{existing.period_end.isoformat()}; "
+                    "void it first, or bill a period that does not share a day with it"
+                ),
+                context={
+                    "funder": funder.reference,
+                    "invoice": existing.number,
+                    "invoice_period": (
+                        f"{existing.period_start.isoformat()}..{existing.period_end.isoformat()}"
+                    ),
+                },
+            )
+        draft = draft_for_funder(
+            database,
+            funder_reference=funder.reference,
+            period_start=period_start,
+            period_end=period_end,
+            tax_bp=tax_bp,
+            tax_reason=tax_reason,
+            description=description,
+        )
+        if not draft.lines:
+            raise RuleError(
+                "there is nothing to invoice for that period",
+                hint="no completed visits were delivered to this funder",
+                context={"funder": funder.reference},
+            )
+        retained = draft.retained_cents
         now = clock.now()
         number = take_number(database, SEQUENCE_INVOICE)
         invoice = Invoice(
@@ -99,11 +105,13 @@ def build_invoice(
             updated_at=now,
         )
         billing_store.insert_invoice(database, invoice)
+        pricing.save(database, invoice.id, draft.terms)
         position = 0
         for billing, amount in draft.lines:
             # A line with no minutes in it is not a line: the table refuses one,
             # and a client whose care was all unfunded has nothing to charge.
             if billing.funded_minutes > 0:
+                visit_label = "visit" if billing.visits == 1 else "visits"
                 _add_line(
                     database,
                     invoice_id=invoice.id,
@@ -115,7 +123,8 @@ def build_invoice(
                     amount_cents=amount,
                     funded=True,
                     description=(
-                        f"{billing.visits} visits, {billing.funded_minutes} funded minutes"
+                        (draft.terms.description + " - " if draft.terms.description else "")
+                        + f"{billing.visits} {visit_label}, {billing.funded_minutes} funded minutes"
                     ),
                     now=now,
                 )
@@ -148,6 +157,7 @@ def build_invoice(
                 "funder": funder.reference,
                 "period": f"{period_start.isoformat()}..{period_end.isoformat()}",
                 "total_cents": invoice.total_cents,
+                "pricing": draft.terms.payload(),
             },
         )
         return invoice
@@ -210,6 +220,12 @@ def issue_invoice(
             },
         )
     day = issued_on or clock.today()
+    refuse_future(
+        day,
+        today=clock.today(),
+        field="issued_on",
+        message="an invoice cannot be dated in the future",
+    )
     due = day + timedelta(days=funder.payment_terms_days)
     with database.transaction():
         billing_store.update_invoice(

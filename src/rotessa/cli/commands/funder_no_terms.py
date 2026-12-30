@@ -21,7 +21,7 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 
 
 def handle_funder_no_terms(ctx: CliContext, args: argparse.Namespace) -> int:
-    report = terms_rules.funder_no_terms(ctx.database)
+    report = terms_rules.funder_no_terms(ctx.database, as_of=ctx.clock.today())
     ctx.emit(
         [
             {

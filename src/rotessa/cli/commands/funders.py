@@ -23,6 +23,7 @@ from rotessa.errors import InputError
 from rotessa.specs.enums import FunderStatus
 from rotessa.store import notices as notice_store
 from rotessa.store import parties as party_store
+from rotessa.store import pricing
 from rotessa.store import rates as rate_store
 from rotessa.store import terms as term_store
 
@@ -78,8 +79,19 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     funder_retention.add_argument(
         "--percent", required=True, type=common.rate_bp, metavar="PERCENT"
     )
+    funder_retention.add_argument(
+        "--from", dest="start", type=common.iso_date, help="first day, defaults to today"
+    )
     common.add_write_flags(funder_retention)
     funder_retention.set_defaults(handler=handle_funder_retention)
+    cap = funder_actions.add_parser("cap", help="change the weekly funded minutes per client")
+    cap.add_argument("reference")
+    cap.add_argument("--from", dest="start", required=True, type=common.iso_date)
+    limit = cap.add_mutually_exclusive_group(required=True)
+    limit.add_argument("--funded-minutes", "--minutes", type=int)
+    limit.add_argument("--unlimited", action="store_true")
+    common.add_write_flags(cap)
+    cap.set_defaults(handler=handle_funder_cap)
     funder_limit = funder_actions.add_parser(
         "limit", help="the arrears this funder may reach before a new invoice"
     )
@@ -188,6 +200,7 @@ def handle_funder_status(ctx: CliContext, args: argparse.Namespace) -> int:
         actor=ctx.require_actor(),
         reason=args.reason,
     )
+    updated = pricing.funder_on(ctx.database, updated, ctx.clock.today())
     ctx.emit(render.funder_payload(updated), render.funders_text([updated]))
     return 0
 
@@ -230,7 +243,7 @@ def handle_funder_statement(ctx: CliContext, args: argparse.Namespace) -> int:
 
 
 def handle_funder_list(ctx: CliContext, args: argparse.Namespace) -> int:
-    records = party_store.list_funders(ctx.database, limit=args.limit)
+    records = party_store.list_funders(ctx.database, limit=args.limit, as_of=ctx.clock.today())
     ctx.emit([render.funder_payload(record) for record in records], render.funders_text(records))
     return 0
 
@@ -241,11 +254,38 @@ def handle_funder_retention(ctx: CliContext, args: argparse.Namespace) -> int:
         ctx.clock,
         funder_reference=args.reference,
         retained_bp=args.percent,
+        effective_from=args.start,
         actor=ctx.require_actor(),
     )
     ctx.emit(
-        {"reference": funder.reference, "retained_bp": funder.retained_bp},
-        render.funders_text([funder]),
+        {
+            "reference": funder.reference,
+            "retained_bp": funder.retained_bp,
+            "effective_from": (args.start or ctx.clock.today()).isoformat(),
+        },
+        f"{funder.reference} retention {funder.retained_bp / 100:.2f}% "
+        f"from {args.start or ctx.clock.today()}",
+    )
+    return 0
+
+
+def handle_funder_cap(ctx: CliContext, args: argparse.Namespace) -> int:
+    funder = arrears.set_cap(
+        ctx.database,
+        ctx.clock,
+        funder_reference=args.reference,
+        funded_minutes=args.funded_minutes,
+        effective_from=args.start,
+        actor=ctx.require_actor(),
+    )
+    value = "unlimited" if args.unlimited else f"{args.funded_minutes} minutes"
+    ctx.emit(
+        {
+            "reference": funder.reference,
+            "funded_minutes_per_week": funder.funded_minutes_per_week,
+            "effective_from": args.start.isoformat(),
+        },
+        f"{funder.reference} weekly cap {value} from {args.start}",
     )
     return 0
 
@@ -258,6 +298,7 @@ def handle_funder_limit(ctx: CliContext, args: argparse.Namespace) -> int:
         limit_cents=args.amount,
         actor=ctx.require_actor(),
     )
+    funder = pricing.funder_on(ctx.database, funder, ctx.clock.today())
     ctx.emit(
         {"reference": funder.reference, "arrears_limit_cents": funder.arrears_limit_cents},
         render.funders_text([funder]),

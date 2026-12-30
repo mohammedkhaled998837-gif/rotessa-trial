@@ -10,7 +10,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -76,7 +76,9 @@ def build_clock() -> Clock:
     if not fixed:
         return SystemClock()
     try:
-        return FrozenClock(datetime.fromisoformat(fixed.replace("Z", "+00:00")))
+        instant = datetime.fromisoformat(fixed.replace("Z", "+00:00"))
+        offset = instant.utcoffset()
+        return FrozenClock(instant, timezone(offset) if offset is not None else timezone.utc)
     except ValueError as exc:
         raise ConfigError(
             "ROTESSA_NOW is not an instant",

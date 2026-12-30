@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import parties
+from rotessa.store import pricing
 from rotessa.store import rates as rate_store
 from rotessa.store import terms as term_store
 from rotessa.store.database import Database
@@ -44,7 +45,7 @@ class ContractTimeline:
 
     @property
     def last_terms_day(self) -> date | None:
-        days = [entry.day for entry in self.entries if entry.kind == "terms"]
+        days = [entry.day for entry in self.entries if entry.kind in ("terms", "cap", "retention")]
         return max(days) if days else None
 
     @property
@@ -83,6 +84,19 @@ def contract_timeline(database: Database, *, funder_reference: str) -> ContractT
                 detail=f"floor {terms.minimum_weekly_minutes} minutes a week, "
                 f"{terms.notice_days} days notice, {terms.uplift_bp / 100:.2f}% uplift"
                 + (f" ({terms.note})" if terms.note else ""),
+            )
+        )
+    for change in pricing.changes(database, funder.id):
+        value = change["value"]
+        if change["term"] == "retention":
+            detail = f"{value / 100:.2f}% retained"
+        else:
+            detail = "unlimited" if value is None else f"{value} minutes per client per week"
+        if change["migrated"]:
+            detail += " (observed at migration, earlier history unknown)"
+        entries.append(
+            TimelineEntry(
+                day=date.fromisoformat(change["effective_from"]), kind=change["term"], detail=detail
             )
         )
     entries.sort(key=lambda entry: (entry.day, entry.kind))

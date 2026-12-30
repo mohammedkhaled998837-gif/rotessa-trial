@@ -90,6 +90,7 @@ def ageing(
         AgeingBucket(label=label, invoice_count=0, due_cents=0) for label, _, _ in AGEING_BUCKETS
     ]
     wanted = funder_reference.strip().upper() if funder_reference else None
+    counted: set[tuple[int, str]] = set()
     for invoice in billing_store.ageing(database, as_of=as_of):
         if wanted is not None and invoice.funder_reference != wanted:
             continue
@@ -99,9 +100,11 @@ def ageing(
                 current = buckets[index]
                 buckets[index] = AgeingBucket(
                     label=current.label,
-                    invoice_count=current.invoice_count + 1,
+                    invoice_count=current.invoice_count
+                    + int((index, invoice.number) not in counted),
                     due_cents=current.due_cents + invoice.due_cents,
                 )
+                counted.add((index, invoice.number))
                 break
     return buckets
 
@@ -129,23 +132,21 @@ def open_disputes(
     """
     rows: list[OpenDispute] = []
     wanted = funder_reference.strip().upper() if funder_reference else None
-    for invoice in billing_store.list_invoices(database):
-        for dispute in dispute_store.for_invoice(database, invoice.id):
-            if dispute.resolved_on is not None:
-                continue
-            funder = party_store.get_funder(database, invoice.funder_id)
-            if wanted is not None and funder.reference != wanted:
-                continue
-            rows.append(
-                OpenDispute(
-                    invoice_number=invoice.number,
-                    funder_reference=funder.reference,
-                    amount_cents=dispute.amount_cents,
-                    opened_on=dispute.opened_on,
-                    days_open=(as_of - dispute.opened_on).days,
-                    reason=dispute.reason,
-                )
+    for dispute in dispute_store.open_disputes(database, as_of=as_of):
+        invoice = billing_store.get_invoice(database, dispute.invoice_id)
+        funder = party_store.get_funder(database, invoice.funder_id)
+        if wanted is not None and funder.reference != wanted:
+            continue
+        rows.append(
+            OpenDispute(
+                invoice_number=invoice.number,
+                funder_reference=funder.reference,
+                amount_cents=dispute.amount_cents,
+                opened_on=dispute.opened_on,
+                days_open=(as_of - dispute.opened_on).days,
+                reason=dispute.reason,
             )
+        )
     rows.sort(key=lambda row: (row.opened_on, row.invoice_number))
     return rows
 
@@ -215,12 +216,14 @@ def ageing_by_funder(
     """
     wanted = funder_reference.strip().upper() if funder_reference else None
     totals: dict[str, list[int]] = {}
+    seen: set[str] = set()
     for invoice in billing_store.ageing(database, as_of=as_of):
         if wanted is not None and invoice.funder_reference != wanted:
             continue
         days_late = max(0, (as_of - invoice.due_on).days)
         entry = totals.setdefault(invoice.funder_reference, [0, 0, 0, 0])
-        entry[0] += 1
+        entry[0] += int(invoice.number not in seen)
+        seen.add(invoice.number)
         entry[1] += invoice.due_cents
         if days_late > 0:
             entry[2] += invoice.due_cents

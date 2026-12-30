@@ -60,9 +60,9 @@ def pay_concentration(database: Database, *, start: date, end: date) -> PayConce
             context={"field": "to", "value": end.isoformat()},
         )
     counted: dict[str, list[int]] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
         entry = counted.setdefault(line.carer_id, [0, 0, 0])
-        entry[0] += 1
+        entry[0] += int(line.kind == "run")
         entry[1] += line.minutes
         entry[2] += line.amount_cents
     rows: list[CarerPay] = []

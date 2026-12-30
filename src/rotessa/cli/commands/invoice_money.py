@@ -21,7 +21,9 @@ from rotessa.domain import refunds as refund_rules
 from rotessa.domain import write_offs as write_off_rules
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
+from rotessa.store import ledger, pricing
 from rotessa.store import payments as payment_store
+from rotessa.store import refunds as refund_store
 from rotessa.store import write_offs as write_off_store
 from rotessa.store.settings import agency_name
 
@@ -205,17 +207,25 @@ def emit_invoice(ctx: CliContext, number: str) -> int:
     invoice = billing_store.find_invoice(ctx.database, number)
     if invoice is None:
         raise InputError("no invoice with that number", context={"number": number})
+    terms = pricing.for_invoice(ctx.database, invoice.id)
     lines = billing_store.lines_for(ctx.database, invoice.id)
     payments = payment_store.payments_for(ctx.database, invoice.id)
     disputed = billing_store.open_disputed(ctx.database, invoice.id)
+    written_off = write_off_store.total(ctx.database, invoice.id)
+    refunded = refund_store.total(ctx.database, invoice.id)
+    carried = ledger.carried_reductions(ctx.database, invoice.id).get(invoice.id, 0)
+    due = billing_store.outstanding(ctx.database, invoice.id, carried=carried)
     ctx.emit(
         render.invoice_payload(
             invoice,
             lines,
             payments,
             disputed_cents=disputed,
-            due_cents=billing_store.outstanding(ctx.database, invoice.id),
-            written_off_cents=write_off_store.total(ctx.database, invoice.id),
+            due_cents=due,
+            written_off_cents=written_off,
+            refunded_cents=refunded,
+            carried_cents=carried,
+            terms=terms,
         ),
         render.invoice_text(
             invoice,
@@ -223,7 +233,11 @@ def emit_invoice(ctx: CliContext, number: str) -> int:
             payments,
             agency_name(ctx.database),
             disputed_cents=disputed,
-            due_cents=billing_store.outstanding(ctx.database, invoice.id),
+            due_cents=due,
+            written_off_cents=written_off,
+            refunded_cents=refunded,
+            carried_cents=carried,
+            terms=terms,
         ),
     )
     return 0

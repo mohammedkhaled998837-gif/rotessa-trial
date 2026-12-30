@@ -34,7 +34,10 @@ def test_the_printed_invoice_shows_what_the_contract_retained(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
-    assert run(capsys, "funder", "retention", "FUN-001", "--percent", "10")[0] == 0
+    assert (
+        run(capsys, "funder", "retention", "FUN-001", "--percent", "10", "--from", "2026-03-02")[0]
+        == 0
+    )
     a_completed_visit(capsys)
     assert (
         run(

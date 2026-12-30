@@ -76,6 +76,15 @@ class Invoice:
     retained_cents: int
     created_at: datetime
     updated_at: datetime
+    voided_on: date | None = None
+
+    @property
+    def void_notice(self) -> str:
+        if self.state is not InvoiceState.VOID:
+            return ""
+        if self.voided_on is None:
+            return "day of void not recorded"
+        return f"voided {self.voided_on.isoformat()}"
 
 
 @dataclass(frozen=True, slots=True)

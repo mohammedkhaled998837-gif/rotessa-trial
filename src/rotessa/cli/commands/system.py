@@ -16,7 +16,9 @@ from rotessa.clock import format_instant
 from rotessa.errors import InputError, StorageError
 from rotessa.metrics import counters, render_prometheus
 from rotessa.service import http as service
+from rotessa.store import pricing
 from rotessa.store.audit import recent, verify_chain
+from rotessa.store.billing_reports import undated_withdrawals
 from rotessa.store.database import Database
 from rotessa.store.integrity import check_references
 from rotessa.store.migrations import MIGRATIONS, apply_migrations, schema_version
@@ -96,25 +98,48 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     version.set_defaults(handler=handle_version)
 
 
+def _upgrade(ctx: CliContext, database: Database) -> list[int]:
+    instant = ctx.clock.now()
+    return apply_migrations(
+        database, applied_at=format_instant(instant), business_day=ctx.clock.local(instant).date()
+    )
+
+
+def _upgrade_notices(database: Database, version: int) -> dict[str, list[str]]:
+    notices = [
+        f"{number}: day of void not recorded"
+        for number in (undated_withdrawals(database) if version >= 35 else [])
+    ]
+    terms = pricing.migration_notices(database) if version >= 36 else []
+    return {key: rows for key, rows in (("notices", notices), ("term_notices", terms)) if rows}
+
+
+def _summary(message: str, notices: dict[str, list[str]]) -> str:
+    return "\n".join([message, *(line for rows in notices.values() for line in rows)])
+
+
 def handle_init(ctx: CliContext, _args: argparse.Namespace) -> int:
-    applied = apply_migrations(ctx.database, applied_at=format_instant(ctx.clock.now()))
+    applied = _upgrade(ctx, ctx.database)
+    version = schema_version(ctx.database)
+    notices = _upgrade_notices(ctx.database, version)
     ctx.emit(
         {
             "path": str(ctx.database.path) if ctx.database.path else None,
             "applied": applied,
-            "schema_version": schema_version(ctx.database),
+            "schema_version": version,
+            **notices,
         },
-        f"database ready at {ctx.database.path} (schema {schema_version(ctx.database)})",
+        _summary(f"database ready at {ctx.database.path} (schema {version})", notices),
     )
     return 0
 
 
 def handle_migrate(ctx: CliContext, _args: argparse.Namespace) -> int:
-    applied = apply_migrations(ctx.database, applied_at=format_instant(ctx.clock.now()))
-    ctx.emit(
-        {"applied": applied, "schema_version": schema_version(ctx.database)},
-        f"applied {len(applied)} migration(s); schema {schema_version(ctx.database)}",
-    )
+    applied = _upgrade(ctx, ctx.database)
+    version = schema_version(ctx.database)
+    notices = _upgrade_notices(ctx.database, version)
+    summary = f"applied {len(applied)} migration(s); schema {version}"
+    ctx.emit({"applied": applied, "schema_version": version, **notices}, _summary(summary, notices))
     return 0
 
 
@@ -221,12 +246,12 @@ def handle_restore(ctx: CliContext, args: argparse.Namespace) -> int:
     ctx.database.close()
     shutil.copyfile(source, ctx.database.path)
     ctx.database.path.chmod(0o600)
-    restored = Database.open(ctx.database.path)
-    applied = apply_migrations(restored, applied_at=format_instant(ctx.clock.now()))
-    restored.close()
+    with Database.open(ctx.database.path) as restored:
+        applied = _upgrade(ctx, restored)
+        notices = _upgrade_notices(restored, schema_version(restored))
+    summary = f"restored {ctx.database.path}; applied {len(applied)} migration(s)"
     ctx.emit(
-        {"path": str(ctx.database.path), "migrated": applied},
-        f"restored {ctx.database.path}; applied {len(applied)} migration(s)",
+        {"path": str(ctx.database.path), "migrated": applied, **notices}, _summary(summary, notices)
     )
     return 0
 
@@ -244,7 +269,13 @@ def handle_settings_set(ctx: CliContext, args: argparse.Namespace) -> int:
             hint="known settings: " + ", ".join(sorted(DEFAULT_SETTINGS)),
             context={"key": args.key},
         )
-    set_setting(ctx.database, args.key, args.value, updated_at=format_instant(ctx.clock.now()))
+    set_setting(
+        ctx.database,
+        args.key,
+        args.value,
+        updated_at=format_instant(ctx.clock.now()),
+        effective_from=ctx.clock.today(),
+    )
     ctx.emit({args.key: args.value}, f"{args.key} = {args.value}")
     return 0
 

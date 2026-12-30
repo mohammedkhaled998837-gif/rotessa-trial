@@ -72,12 +72,13 @@ def pay_lag(database: Database, *, start: date, end: date) -> PayLag:
         )
     months: list[PayLagMonth] = []
     counted: dict[date, list[int]] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        entry = counted.setdefault(line.period_end.replace(day=1), [0, 0, 0])
-        entry[0] += 1
-        if line.paid_on is not None:
+    for line in pay_line_store.pay_movements(database, start=start, end=end, include_payments=True):
+        entry = counted.setdefault(line.day_on.replace(day=1), [0, 0, 0])
+        if line.kind == "run":
+            entry[0] += 1
+        elif line.kind == "payment":
             entry[1] += 1
-            entry[2] += (line.paid_on - line.period_end).days
+            entry[2] += (line.day_on - line.period_end).days
     first = start.replace(day=1)
     while first <= end:
         runs, paid, days = counted.get(first, [0, 0, 0])

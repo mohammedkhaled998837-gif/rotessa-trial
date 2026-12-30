@@ -12,6 +12,7 @@ from datetime import date
 from sqlite3 import Row
 
 from rotessa.domain.tax_share import tax_after_credits
+from rotessa.store import ledger
 from rotessa.store.billing import INVOICE_COLUMNS, to_record
 from rotessa.store.coerce import day
 from rotessa.store.database import Database
@@ -20,162 +21,171 @@ from rotessa.store.sql import records
 
 
 def billed_minutes_by_month(database: Database, *, start: date, end: date) -> dict[date, int]:
-    """The minutes claimed on the invoices issued in each month of a window.
-
-    A void invoice claims nothing, so it is left out; every other state is a claim the
-    agency made and may still be waiting on.
-    """
-    rows = database.query_all(
-        "SELECT period_start, coalesce(sum(minutes_billed), 0) AS minutes FROM invoices "
-        "WHERE period_start BETWEEN ? AND ? AND state != 'void' "
-        "GROUP BY period_start",
-        (start.isoformat(), end.isoformat()),
+    """Minutes claimed on issue and withdrawn on void."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT month, sum(direction * i.minutes_billed) AS minutes
+        FROM movements m JOIN invoices i ON i.id = m.invoice_id
+        WHERE direction != 0 GROUP BY month
+    """,
     )
-    counted: dict[date, int] = {}
-    for row in rows:
-        month = day(str(row["period_start"]), column="invoices.period_start").replace(day=1)
-        counted[month] = counted.get(month, 0) + int(str(row["minutes"]))
-    return counted
+    return {date.fromisoformat(row["month"] + "-01"): int(row["minutes"]) for row in rows}
 
 
-def billed_lines_by_client(database: Database, *, start: date, end: date) -> list[Row]:
-    """What each client was billed on the invoices issued in a window, biggest first.
+def _credit_tax(row: Row) -> int:
+    """Tax change from one note, preserving rounding across multiple periods."""
+    basis = row["subtotal_cents"] + row["tax_cents"]
+    after = row["credits_to_date"]
+    before = after + row["amount"]
+    return tax_after_credits(
+        basis_cents=basis, tax_cents=row["tax_cents"], credited_cents=after
+    ) - tax_after_credits(basis_cents=basis, tax_cents=row["tax_cents"], credited_cents=before)
 
-    The line names the client by reference rather than by id, because that is what an
-    invoice prints, so the report reads the same reference a funder would.
+
+# Run the window over all notes before filtering to the requested months.
+# A note in an earlier month can already have consumed a rounding cent.
+_CREDITS = """
+    SELECT m.*, i.subtotal_cents, i.tax_cents,
+           (SELECT CASE WHEN count(DISTINCT l.client_reference) = 1
+                        THEN min(l.client_reference) ELSE 'Unallocated' END
+            FROM invoice_lines l WHERE l.invoice_id = i.id) AS client,
+           c.credits_to_date
+    FROM movements m JOIN invoices i ON i.id = m.invoice_id
+    JOIN (
+        SELECT id, sum(amount_cents) OVER (
+            PARTITION BY invoice_id ORDER BY issued_on, id
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS credits_to_date FROM credit_notes
+    ) c ON c.id = m.event_id
+    WHERE m.kind = 'credit'
+"""
+
+
+def _line_totals(
+    database: Database, start: date, end: date, *, by_funder: bool = False
+) -> dict[tuple[date, str], list[int]]:
+    """Signed line counts, minutes and pre-tax money by event month and party.
+
+    A note has no client allocation. Only a single-client invoice identifies
+    the client unambiguously. Never charge a whole note to every client.
     """
-    return database.query_all(
-        "SELECT l.client_reference AS client, count(*) AS lines, "
-        "       coalesce(sum(l.minutes), 0) AS minutes, "
-        "       coalesce(sum(l.amount_cents), 0) AS amount "
-        "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
-        "WHERE i.state != 'void' AND i.period_start BETWEEN ? AND ? "
-        "GROUP BY l.client_reference ORDER BY amount DESC, l.client_reference",
-        (start.isoformat(), end.isoformat()),
+    party = "m.funder" if by_funder else "l.client_reference"
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select=f"""
+        SELECT month, {party} AS party, sum(direction) AS lines,
+               sum(direction * l.minutes) AS minutes, sum(direction * l.amount_cents) AS amount
+        FROM movements m JOIN invoice_lines l ON l.invoice_id = m.invoice_id
+        WHERE direction != 0 GROUP BY month, party
+    """,
     )
+    totals = {
+        (date.fromisoformat(row["month"] + "-01"), str(row["party"])): [
+            int(row["lines"]),
+            int(row["minutes"]),
+            int(row["amount"]),
+        ]
+        for row in rows
+    }
+    for row in ledger.movements(database, start=start, end=end, select=_CREDITS):
+        key = (
+            date.fromisoformat(row["month"] + "-01"),
+            str(row["funder" if by_funder else "client"]),
+        )
+        totals.setdefault(key, [0, 0, 0])[2] += row["amount"] - _credit_tax(row)
+    return totals
+
+
+def billed_lines_by_client(
+    database: Database, *, start: date, end: date
+) -> list[dict[str, str | int]]:
+    """Net billed lines by client, biggest first."""
+    totals: dict[str, list[int]] = {}
+    for (_, client), values in _line_totals(database, start, end).items():
+        entry = totals.setdefault(client, [0, 0, 0])
+        for index, value in enumerate(values):
+            entry[index] += value
+    return [
+        {"client": client, "lines": counts[0], "minutes": counts[1], "amount": counts[2]}
+        for client, counts in sorted(totals.items(), key=lambda item: (-item[1][2], item[0]))
+    ]
 
 
 def billed_lines_by_client_month(
     database: Database, *, start: date, end: date
 ) -> list[tuple[date, str, int, int]]:
-    """Each client's billed minutes and money in a month, as (month, client, minutes, amount).
-
-    The month is the month the invoice was issued in, which is when the funder was asked, and
-    the client is the reference the line prints rather than an id.
-    """
-    rows = database.query_all(
-        "SELECT substr(i.period_start, 1, 7) AS month, l.client_reference AS client, "
-        "       coalesce(sum(l.minutes), 0) AS minutes, "
-        "       coalesce(sum(l.amount_cents), 0) AS amount "
-        "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
-        "WHERE i.state != 'void' AND i.period_start BETWEEN ? AND ? "
-        "GROUP BY month, l.client_reference ORDER BY month, amount DESC, l.client_reference",
-        (start.isoformat(), end.isoformat()),
+    totals = _line_totals(database, start, end)
+    return sorted(
+        [(month, client, values[1], values[2]) for (month, client), values in totals.items()],
+        key=lambda entry: (entry[0], -entry[3], entry[1]),
     )
-    counted: list[tuple[date, str, int, int]] = []
-    for row in rows:
-        year, number = str(row["month"]).split("-")
-        counted.append(
-            (
-                date(int(year), int(number), 1),
-                str(row["client"]),
-                int(str(row["minutes"])),
-                int(str(row["amount"])),
-            )
-        )
-    return counted
 
 
 def billed_rate_by_funder_month(
     database: Database, *, start: date, end: date
 ) -> list[tuple[date, str, int, int]]:
-    """Each funder's billed minutes and money in a month, as (month, funder, minutes, amount).
-
-    The rate is read from the lines rather than from the funder's contract, because a line is
-    what was actually claimed: a funder paying one rate for personal care and another for a
-    night call shows the mix in the average, which is the number a review wants.
-    """
-    rows = database.query_all(
-        "SELECT substr(i.period_start, 1, 7) AS month, f.reference AS funder, "
-        "       coalesce(sum(l.minutes), 0) AS minutes, "
-        "       coalesce(sum(l.amount_cents), 0) AS amount "
-        "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.state != 'void' AND i.period_start BETWEEN ? AND ? "
-        "GROUP BY month, f.reference ORDER BY month, f.reference",
-        (start.isoformat(), end.isoformat()),
+    totals = _line_totals(database, start, end, by_funder=True)
+    return sorted(
+        (month, funder, values[1], values[2]) for (month, funder), values in totals.items()
     )
-    counted: list[tuple[date, str, int, int]] = []
-    for row in rows:
-        year, number = str(row["month"]).split("-")
-        counted.append(
-            (
-                date(int(year), int(number), 1),
-                str(row["funder"]),
-                int(str(row["minutes"])),
-                int(str(row["amount"])),
-            )
-        )
-    return counted
 
 
 def tax_by_month(
     database: Database, *, start: date, end: date
 ) -> list[tuple[date, int, int, int, int]]:
-    """Each month's subtotal, tax and total for the periods that month covers, and the count.
-
-    The month is the month the invoice covers, not the morning it was issued: a March invoice
-    typed in April is March's tax, and a report for March that leaves it out says the quarter
-    charged less than it did. A void invoice charged nothing, so it is left out.
-    """
-    rows = database.query_all(
-        "SELECT period_start, subtotal_cents, tax_cents, total_cents, credited_cents "
-        "FROM invoices WHERE period_start BETWEEN ? AND ? "
-        "  AND state != 'void' ORDER BY period_start",
-        (start.isoformat(), end.isoformat()),
+    """Signed subtotal, tax, payable total and count of new issues by event month."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT month, sum(direction * i.subtotal_cents) AS subtotal,
+               sum(direction * i.tax_cents) AS tax, sum(amount) AS total,
+               sum(kind = 'invoice') AS issues
+        FROM movements m JOIN invoices i ON i.id = m.invoice_id
+        WHERE direction != 0 GROUP BY month
+    """,
     )
-    counted: dict[date, list[int]] = {}
-    for row in rows:
-        month = day(str(row["period_start"]), column="invoices.period_start").replace(day=1)
-        running = counted.setdefault(month, [0, 0, 0, 0])
-        subtotal = int(str(row["subtotal_cents"]))
-        tax = int(str(row["tax_cents"]))
-        credited = int(str(row["credited_cents"]))
-        running[0] += subtotal
-        # A credit note takes its share of the tax off the liability; a report that adds the
-        # invoice's tax up raw reports tax on money that was given back.
-        running[1] += tax_after_credits(
-            basis_cents=subtotal + tax, tax_cents=tax, credited_cents=credited
-        )
-        running[2] += int(str(row["total_cents"]))
-        running[3] += 1
+    counted = {
+        str(row["month"]): [int(row[k]) for k in ("subtotal", "tax", "total", "issues")]
+        for row in rows
+    }
+    for row in ledger.movements(database, start=start, end=end, select=_CREDITS):
+        entry = counted.setdefault(row["month"], [0, 0, 0, 0])
+        tax = _credit_tax(row)
+        entry[0] += row["amount"] - tax
+        entry[1] += tax
+        entry[2] += row["amount"]
     return [
-        (month, counted[month][0], counted[month][1], counted[month][2], counted[month][3])
-        for month in sorted(counted)
+        (date.fromisoformat(month + "-01"), values[0], values[1], values[2], values[3])
+        for month, values in sorted(counted.items())
     ]
 
 
 def issued_by_funder(
-    database: Database, *, start: date, end: date
+    database: Database, *, start: date, end: date, issues_only: bool = False
 ) -> list[tuple[str, date, date, int]]:
-    """Each invoice issued in a window: its funder, the period's end, its issue day and total.
-
-    A void invoice was never asked for, so it cannot say how long a period waited to be billed.
-    """
-    rows = database.query_all(
-        "SELECT f.reference AS funder, i.period_end AS period_end, i.issued_on AS issued_on, "
-        "       i.total_cents AS total "
-        "FROM invoices i JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.state != 'void' AND i.issued_on IS NOT NULL "
-        "  AND i.issued_on BETWEEN ? AND ? ORDER BY i.issued_on, f.reference",
-        (start.isoformat(), end.isoformat()),
+    """Signed billing by day. Only actual issues measure a wait to issue."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""SELECT funder, period_end, day_on, billed FROM movements
+        WHERE kind = 'invoice' OR (NOT ? AND kind IN ('credit', 'void'))
+        ORDER BY day_on, funder, seq, number""",
+        parameters=(issues_only,),
     )
     return [
         (
-            str(row["funder"]),
-            day(str(row["period_end"]), column="invoices.period_end"),
-            day(str(row["issued_on"]), column="invoices.issued_on"),
-            int(str(row["total"])),
+            row["funder"],
+            date.fromisoformat(row["period_end"]),
+            date.fromisoformat(row["day_on"]),
+            int(row["billed"]),
         )
         for row in rows
     ]
@@ -184,27 +194,22 @@ def issued_by_funder(
 def issued_invoices_by_month(
     database: Database, *, start: date, end: date
 ) -> list[tuple[date, int, int, int]]:
-    """The invoices issued in each month of a window, as (month, count, total, largest).
-
-    A void invoice is not an invoice the funder ever saw, so it is left out. The largest is
-    the biggest single claim, which is what a funder's query about one month is usually
-    about.
-    """
-    rows = database.query_all(
-        "SELECT period_start, count(*) AS invoices, coalesce(sum(total_cents), 0) AS total, "
-        "       coalesce(max(total_cents), 0) AS largest "
-        "FROM invoices WHERE state != 'void' "
-        "  AND period_start BETWEEN ? AND ? GROUP BY period_start",
-        (start.isoformat(), end.isoformat()),
+    """Count and largest of new issues, with signed billing for the month."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT month, sum(kind = 'invoice') AS invoices, sum(billed) AS total,
+               max(CASE WHEN kind = 'invoice' THEN billed ELSE 0 END) AS largest
+        FROM movements WHERE direction != 0 OR kind = 'credit'
+        GROUP BY month ORDER BY month
+    """,
     )
-    counted: dict[date, list[int]] = {}
-    for row in rows:
-        month = day(str(row["period_start"]), column="invoices.period_start").replace(day=1)
-        entry = counted.setdefault(month, [0, 0, 0])
-        entry[0] += int(str(row["invoices"]))
-        entry[1] += int(str(row["total"]))
-        entry[2] = max(entry[2], int(str(row["largest"])))
-    return [(month, entry[0], entry[1], entry[2]) for month, entry in sorted(counted.items())]
+    return [
+        (date.fromisoformat(row["month"] + "-01"), row["invoices"], row["total"], row["largest"])
+        for row in rows
+    ]
 
 
 def period_gaps(database: Database) -> list[Row]:
@@ -347,17 +352,24 @@ def invoices_past_contract_end(database: Database, *, start: date, end: date) ->
 
 
 def billed_between(database: Database, *, start: date, end: date) -> int:
-    """The money invoiced for periods starting in a window, summed in the database.
-
-    Summed by SQL rather than over a page of invoices: a page has a limit, and a total taken
-    from one is a total that silently stops at that limit.
-    """
-    row = database.query_one(
-        "SELECT COALESCE(SUM(total_cents), 0) AS billed FROM invoices "
-        "WHERE state != 'void' AND period_start BETWEEN ? AND ?",
-        (start.isoformat(), end.isoformat()),
+    """Signed billing in the window, without a page limit."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="SELECT coalesce(sum(billed), 0) AS billed FROM movements",
     )
-    return 0 if row is None else int(row["billed"] or 0)
+    return int(rows[0]["billed"])
+
+
+def undated_withdrawals(database: Database) -> list[str]:
+    """List the invoices whose withdrawal could not be assigned to a date."""
+    return [
+        str(row["number"])
+        for row in database.query_all(
+            "SELECT number FROM invoices WHERE state = 'void' AND voided_on IS NULL ORDER BY number"
+        )
+    ]
 
 
 def invoices_for_funder(database: Database, funder_id: str) -> list[Invoice]:
@@ -423,20 +435,14 @@ def invoice_totals_against_their_lines(database: Database, *, start: date, end: 
 
 
 def invoiced_by_week(database: Database, *, start: date, end: date) -> list[tuple[date, int]]:
-    """What was invoiced each week of the window, added up in SQL over the live invoices only.
-
-    A void invoice is a claim that was withdrawn, so it is not money invoiced: counting it made
-    the cash view say the agency had billed work it had already cancelled. The sum is taken in
-    the same statement that filters, so the figure cannot be a figure about a page of rows.
-    """
-    rows = database.query_all(
-        "SELECT date(issued_on, 'weekday 0', '-6 days') AS week, "
-        "       coalesce(sum(total_cents), 0) AS amount "
-        "FROM invoices WHERE state != 'void' AND issued_on BETWEEN ? AND ? "
-        "GROUP BY week ORDER BY week",
-        (start.isoformat(), end.isoformat()),
+    """Billing by Monday of the week each movement happened."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT date(day_on, 'weekday 0', '-6 days') AS week, sum(billed) AS amount
+        FROM movements WHERE direction != 0 OR kind = 'credit' GROUP BY week ORDER BY week
+    """,
     )
-    return [
-        (day(str(row["week"]), column="invoices.issued_on"), int(str(row["amount"])))
-        for row in rows
-    ]
+    return [(day(str(row["week"]), column="movements.day_on"), int(row["amount"])) for row in rows]

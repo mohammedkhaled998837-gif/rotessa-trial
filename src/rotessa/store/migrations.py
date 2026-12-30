@@ -10,8 +10,10 @@ instead of silently leaving the database half-built.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from rotessa.errors import StorageError
+from rotessa.store import schema_v36
 from rotessa.store.database import Database
 from rotessa.store.schema_v1 import MIGRATION_1_STATEMENTS
 from rotessa.store.schema_v2 import MIGRATION_2_STATEMENTS
@@ -47,6 +49,7 @@ from rotessa.store.schema_v31 import MIGRATION_31_STATEMENTS
 from rotessa.store.schema_v32 import MIGRATION_32_STATEMENTS
 from rotessa.store.schema_v33 import MIGRATION_33_STATEMENTS
 from rotessa.store.schema_v34 import MIGRATION_34_STATEMENTS
+from rotessa.store.schema_v35 import MIGRATION_35_STATEMENTS
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +136,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         name="notice withdrawal",
         statements=MIGRATION_34_STATEMENTS,
     ),
+    Migration(version=35, name="invoice void day", statements=MIGRATION_35_STATEMENTS),
+    Migration(
+        version=36, name="dated invoice terms", statements=schema_v36.MIGRATION_36_STATEMENTS
+    ),
 )
 
 _SCHEMA_TABLE = """
@@ -171,7 +178,9 @@ def pending_migrations(database: Database) -> list[Migration]:
     return [migration for migration in MIGRATIONS if migration.version not in done]
 
 
-def apply_migrations(database: Database, *, applied_at: str) -> list[int]:
+def apply_migrations(
+    database: Database, *, applied_at: str, business_day: date | None = None
+) -> list[int]:
     """Apply every pending migration, each in its own transaction.
 
     Returns the versions applied by this call. One version's statements either
@@ -196,6 +205,10 @@ def apply_migrations(database: Database, *, applied_at: str) -> list[int]:
             # arrives as a typed StorageError rather than a raw sqlite one.
             for statement in migration.statements:
                 database.execute(statement)
+            if migration.version == 36:
+                schema_v36.seed_existing(
+                    database, business_day.isoformat() if business_day else applied_at[:10]
+                )
             connection.execute(
                 "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                 (migration.version, migration.name, applied_at),

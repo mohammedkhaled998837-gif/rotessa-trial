@@ -1,11 +1,6 @@
-"""The money taken against invoices that were withdrawn.
+"""Receipts on or after withdrawal, and receipts needing a void date check.
 
-A void invoice was withdrawn: the claim never stood, the funder owes nothing, and the visits it
-covered are either re-billed or written off. Money received against one is money the funder paid for
-something the agency says it never billed. It has to go back, or be applied to the invoice that
-replaced it, and nothing in the ageing report will ever mention it again.
-
-A payment counts when it was received in the window and its invoice is void.
+A receipt recorded late with an earlier bank date was taken on a live claim.
 """
 
 from __future__ import annotations

@@ -9,7 +9,8 @@ from rotessa.domain.pay_run_trend import PayRunTrend
 
 def _hours(minutes: int) -> str:
     """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
+    sign = "-" if minutes < 0 else ""
+    return f"{sign}{abs(minutes) // 60}.{abs(minutes) % 60:02d}"
 
 
 def pay_run_trend_text(report: PayRunTrend) -> str:
@@ -17,17 +18,18 @@ def pay_run_trend_text(report: PayRunTrend) -> str:
     body = listing(
         report.rows,
         "No pay was run in the window.",
-        ["Month", "Runs", "Carers", "Hours", "Paid", "Each"],
+        ["Pay period / posting month", "Runs", "Carers", "Hours", "Voided", "Net cost", "Each"],
         lambda row: [
             row.month_start.isoformat()[:7],
             str(row.runs),
             str(row.carers),
             _hours(row.minutes),
+            money(row.voided_cents),
             money(row.amount_cents),
             money(row.average_cents),
         ],
     )
-    return f"{body}\n  {report.runs} runs across the window, {money(report.amount_cents)} paid"
+    return f"{body}\n  {report.runs} runs across the window, {money(report.amount_cents)} net cost"
 
 
 def pay_run_trend_csv(report: PayRunTrend) -> str:

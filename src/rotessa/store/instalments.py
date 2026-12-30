@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from sqlite3 import Row
 
+from rotessa.store import ledger
 from rotessa.store.coerce import day, instant, store_day, store_instant
 from rotessa.store.database import Database
 from rotessa.store.records import Instalment
@@ -76,17 +77,19 @@ def due_by(database: Database, *, as_of: date) -> list[tuple[Instalment, str, st
     A schedule is only useful with the two names on it: the person reading it is
     deciding who to ring, and an invoice id answers nothing.
     """
-    rows = database.query_all(
-        "SELECT s.id AS id, s.invoice_id AS invoice_id, s.sequence AS sequence, "
-        "       s.amount_cents AS amount_cents, s.due_on AS due_on, "
-        "       s.created_at AS created_at, s.created_by AS created_by, "
-        "       i.number AS number, f.reference AS funder "
-        "FROM invoice_instalments s "
-        "JOIN invoices i ON i.id = s.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE s.due_on <= ? AND i.state IN ('issued', 'part_paid') "
-        "ORDER BY s.due_on, f.reference, i.number, s.sequence",
-        (store_day(as_of),),
+    rows = ledger.movements(
+        database,
+        end=as_of,
+        select="""
+        SELECT s.*, m.number, m.funder
+        FROM invoice_instalments s JOIN (
+            SELECT invoice_id, number, funder FROM movements LEFT JOIN carried USING(invoice_id)
+            GROUP BY invoice_id HAVING sum(amount) > coalesce(reduction, 0)
+        ) m ON m.invoice_id = s.invoice_id
+        WHERE s.due_on <= ?
+        ORDER BY s.due_on, m.funder, m.number, s.sequence
+        """,
+        parameters=(store_day(as_of),),
     )
     return [(to_record(row), str(row["number"]), str(row["funder"])) for row in rows]
 

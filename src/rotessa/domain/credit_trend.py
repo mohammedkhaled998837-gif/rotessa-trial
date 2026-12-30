@@ -57,7 +57,7 @@ def _billed_by_month(database: Database, *, start: date, end: date) -> dict[date
     """What was billed on the invoices issued in each month of a window."""
     billed: dict[date, int] = {}
     for month, _funder, amount in billing_store.billed_by_funder_month(
-        database, start=start, end=end
+        database, start=start, end=end, before_credits=True
     ):
         year, number = month.split("-")
         key = date(int(year), int(number), 1)

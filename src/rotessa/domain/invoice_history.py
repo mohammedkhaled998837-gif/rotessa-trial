@@ -19,11 +19,7 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
-from rotessa.store import credits as credit_store
-from rotessa.store import parties as party_store
-from rotessa.store import payments as payment_store
-from rotessa.store import refunds as refund_store
-from rotessa.store import write_offs as write_off_store
+from rotessa.store import ledger
 from rotessa.store.database import Database
 
 KIND_ISSUED = "issued"
@@ -31,16 +27,6 @@ KIND_CREDIT = "credit"
 KIND_PAYMENT = "payment"
 KIND_REFUND = "refund"
 KIND_WRITTEN_OFF = "written_off"
-
-#: The order movements keep when they fall on the same day: the claim first, then
-#: what reduced it, then what gave money back, then the decision to stop asking.
-_ORDER = {
-    KIND_ISSUED: 0,
-    KIND_CREDIT: 1,
-    KIND_PAYMENT: 2,
-    KIND_REFUND: 3,
-    KIND_WRITTEN_OFF: 4,
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,66 +57,26 @@ def invoice_history(database: Database, number: str) -> list[HistoryLine]:
         raise InputError("no invoice with that number", context={"number": number})
     if invoice.issued_on is None:
         return []
-    funder = party_store.get_funder(database, invoice.funder_id)
-    movements: list[tuple[date, int, str, str, int]] = [
-        (
-            invoice.issued_on,
-            _ORDER[KIND_ISSUED],
-            KIND_ISSUED,
-            f"issued to {funder.reference}",
-            invoice.total_cents,
-        )
-    ]
-    for note in credit_store.for_invoice(database, invoice.id):
-        movements.append(
-            (
-                note.issued_on,
-                _ORDER[KIND_CREDIT],
-                KIND_CREDIT,
-                note.reason,
-                -note.amount_cents,
-            )
-        )
-    for payment in payment_store.payments_for(database, invoice.id):
-        movements.append(
-            (
-                payment.received_on,
-                _ORDER[KIND_PAYMENT],
-                KIND_PAYMENT,
-                _payment_description(payment.method, payment.reference),
-                -payment.amount_cents,
-            )
-        )
-    for refund in refund_store.for_invoice(database, invoice.id):
-        movements.append(
-            (
-                refund.refunded_on,
-                _ORDER[KIND_REFUND],
-                KIND_REFUND,
-                refund.reason,
-                refund.amount_cents,
-            )
-        )
-    for write_off in write_off_store.for_invoice(database, invoice.id):
-        movements.append(
-            (
-                write_off.written_off_on,
-                _ORDER[KIND_WRITTEN_OFF],
-                KIND_WRITTEN_OFF,
-                write_off.reason,
-                -write_off.amount_cents,
-            )
-        )
     running = 0
     lines: list[HistoryLine] = []
-    for on, _order, kind, description, amount in sorted(movements):
-        running += amount
+    for row in ledger.movements(database, invoice_id=invoice.id):
+        kind = row["kind"]
+        description = row["detail"]
+        if kind == "invoice":
+            kind = KIND_ISSUED
+            description = f"issued to {row['funder']}"
+        elif kind == "payment":
+            method = row["method"]
+            description = _payment_description(
+                method, description if description != method else None
+            )
+        running += row["amount"]
         lines.append(
             HistoryLine(
-                on=on,
+                on=date.fromisoformat(row["day_on"]),
                 kind=kind,
                 description=description,
-                amount_cents=amount,
+                amount_cents=row["amount"],
                 balance_cents=running,
             )
         )

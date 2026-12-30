@@ -81,6 +81,7 @@
     "test_client_silence.py": 7,
     "test_client_tasks.py": 6,
     "test_clock.py": 13,
+    "test_closed_period.py": 22,
     "test_complaint_acknowledged_after_close.py": 5,
     "test_complaint_after_client_left.py": 5,
     "test_complaint_clients.py": 5,
@@ -257,6 +258,7 @@
     "test_onboarding_wait.py": 6,
     "test_operator_day.py": 8,
     "test_overlaps.py": 8,
+    "test_own_day_terms.py": 21,
     "test_pack.py": 14,
     "test_parser_registry.py": 3,
     "test_patterns.py": 10,
@@ -449,5 +451,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2871
+  "total": 2914
 }

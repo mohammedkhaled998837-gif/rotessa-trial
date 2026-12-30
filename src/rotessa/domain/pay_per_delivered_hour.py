@@ -5,9 +5,8 @@ agency agreed. This divides the same pay by the care that actually reached a cli
 difference between the two is the paid time nobody was with anybody: travel, waiting and the
 gaps between visits.
 
-The pay is the runs whose period starts in the month and the care is the visits delivered in
-it, which are the dates the records carry. A month with no delivered care has no hour to give
-and shows a dash rather than a zero.
+Pay includes the period accrual and the changes posted in the month.
+Care uses the date of delivery. A month with no delivered care has no hourly cost.
 """
 
 from __future__ import annotations
@@ -67,8 +66,8 @@ def pay_per_delivered_hour(database: Database, *, start: date, end: date) -> Pay
             context={"field": "to", "value": end.isoformat()},
         )
     pay: dict[date, int] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        month = line.period_start.replace(day=1)
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        month = line.day_on.replace(day=1)
         pay[month] = pay.get(month, 0) + line.amount_cents
     delivered: dict[date, int] = {}
     for visit in visit_store.between(

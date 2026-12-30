@@ -11,7 +11,9 @@ A funder counts when it is active and its terms are zero.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
+from rotessa.clock import SystemClock
 from rotessa.specs.enums import FunderStatus
 from rotessa.store import parties as funder_store
 from rotessa.store.database import Database
@@ -39,9 +41,9 @@ class FunderNoTerms:
         return len(self.rows)
 
 
-def funder_no_terms(database: Database) -> FunderNoTerms:
+def funder_no_terms(database: Database, *, as_of: date | None = None) -> FunderNoTerms:
     """Which active contracts agree no days to pay."""
-    funders = funder_store.list_funders(database)
+    funders = funder_store.list_funders(database, as_of=as_of or SystemClock().today())
     active = [funder for funder in funders if funder.status == FunderStatus.ACTIVE]
     rows = [
         FunderWithoutTerms(

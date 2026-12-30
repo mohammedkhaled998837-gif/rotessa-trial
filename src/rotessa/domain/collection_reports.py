@@ -35,14 +35,7 @@ class DaysToPay:
 def days_to_pay(
     database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[DaysToPay]:
-    """The average days between an invoice being issued and the last payment.
-
-    The window is chosen by when the invoice was issued, not when it was paid, so
-    a funder that has just started paying late is visible now rather than next
-    quarter. Only settled invoices are counted: an unpaid one has no answer yet,
-    and averaging the age of an unpaid invoice into it would measure something
-    else and call it the same thing.
-    """
+    """Days from issue to payments that settled an invoice in this window."""
     _validate(start, end)
     rows = payment_store.settled_between(database, start=start, end=end)
     wanted = funder_reference.strip().upper() if funder_reference else None
@@ -105,7 +98,7 @@ def chases_due(
         invoice = billing_store.find_invoice(database, outstanding.number)
         if invoice is None:  # pragma: no cover - the ageing row came from this table
             continue
-        sent = reminder_store.last_sent_on(database, invoice.id)
+        sent = reminder_store.last_sent_on(database, invoice.id, as_of=as_of)
         last_chased = date.fromisoformat(sent) if sent else None
         since = (as_of - last_chased).days if last_chased else None
         if since is not None and since < quiet_days:

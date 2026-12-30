@@ -16,8 +16,8 @@ def billing_lag_text(report: BillingLag) -> str:
         lambda row: [
             row.funder_reference,
             str(row.invoices),
-            f"{row.median_days} days",
-            f"{row.worst_days} days",
+            f"{row.median_days} days" if row.median_days is not None else "",
+            f"{row.worst_days} days" if row.worst_days is not None else "",
             money(row.billed_cents),
         ],
     )
@@ -36,8 +36,8 @@ def billing_lag_csv(report: BillingLag) -> str:
             [
                 row.funder_reference,
                 str(row.invoices),
-                str(row.median_days),
-                str(row.worst_days),
+                str(row.median_days) if row.median_days is not None else "",
+                str(row.worst_days) if row.worst_days is not None else "",
                 str(row.billed_cents),
             ]
             for row in report.rows

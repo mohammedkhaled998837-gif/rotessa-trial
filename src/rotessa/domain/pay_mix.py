@@ -84,8 +84,8 @@ def pay_mix(database: Database, *, start: date, end: date) -> PayMix:
             if first.month == 12
             else date(first.year, first.month + 1, 1)
         )
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        month = months.get(line.period_start.replace(day=1))
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        month = months.get(line.day_on.replace(day=1))
         if month is None:
             continue
         carer = carer_store.get(database, line.carer_id)

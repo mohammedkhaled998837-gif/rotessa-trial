@@ -22,9 +22,7 @@ from rotessa.store.sql import (
     records,
 )
 
-_UPDATABLE = frozenset(
-    {"contracted_minutes_per_week", "pay_rate_cents", "status", "employment_type", "updated_at"}
-)
+_UPDATABLE = frozenset({"contracted_minutes_per_week", "status", "employment_type", "updated_at"})
 
 _COLUMNS = (
     "id, reference, name, employment_type, contracted_minutes_per_week, pay_rate_cents, status, "

@@ -70,6 +70,18 @@ def handle_complete(ctx: CliContext, args: argparse.Namespace) -> int:
     return _emit_visit(ctx, visit)
 
 
+def handle_correct(ctx: CliContext, args: argparse.Namespace) -> int:
+    visit = visit_service.correct_minutes(
+        ctx.database,
+        ctx.clock,
+        visit_id=args.visit_id,
+        actor=ctx.require_actor(),
+        minutes=args.minutes,
+        reason=args.reason,
+    )
+    return _emit_visit(ctx, visit)
+
+
 def handle_miss(ctx: CliContext, args: argparse.Namespace) -> int:
     visit = visit_service.miss(
         ctx.database,

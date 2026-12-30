@@ -64,7 +64,9 @@ def credit_share(database: Database, *, start: date, end: date) -> CreditShare:
         row.funder_reference: (row.lines, row.amount_cents)
         for row in money_views.credits_by_funder(database, start=start, end=end)
     }
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end))
+    billed = dict(
+        billing_store.billed_by_funder(database, start=start, end=end, before_credits=True)
+    )
     rows = [
         FunderCreditShare(
             funder_reference=reference,

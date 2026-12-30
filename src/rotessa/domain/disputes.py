@@ -14,6 +14,7 @@ from datetime import date
 from rotessa.clock import Clock
 from rotessa.domain.journal import journal
 from rotessa.domain.payments import credit_invoice
+from rotessa.domain.timeline import refuse_future
 from rotessa.errors import InputError, RuleError
 from rotessa.ids import new_id
 from rotessa.money import format_cents
@@ -72,6 +73,12 @@ def open_dispute(
             context={"number": invoice.number, "outstanding_cents": outstanding},
         )
     day_on = opened_on or clock.today()
+    refuse_future(
+        day_on,
+        today=clock.today(),
+        field="opened_on",
+        message="a dispute cannot be opened in the future",
+    )
     with database.transaction():
         now = clock.now()
         dispute = InvoiceDispute(
@@ -135,6 +142,12 @@ def settle_dispute(
         )
     invoice = billing_store.get_invoice(database, dispute.invoice_id)
     day_on = resolved_on or clock.today()
+    refuse_future(
+        day_on,
+        today=clock.today(),
+        field="resolved_on",
+        message="a dispute cannot be settled in the future",
+    )
     with database.transaction():
         dispute_store.settle(
             database,

@@ -225,7 +225,11 @@ def test_days_to_pay_can_be_grouped_by_the_month_the_invoice_was_issued(
         capsys, "report", "dso", "--from", "2026-03-01", "--to", "2026-03-31", "--by-month"
     )
 
-    assert [row["month"] for row in rows] == ["2026-03"]
+    assert rows == []
+    rows = json_ok(
+        capsys, "report", "dso", "--from", "2026-04-01", "--to", "2026-04-30", "--by-month"
+    )
+    assert [row["month"] for row in rows] == ["2026-04"]
     assert rows[0]["invoices"] == 1
     assert rows[0]["average_days"] == 23
     assert rows[0]["slowest_days"] == 23
@@ -260,7 +264,12 @@ def test_the_monthly_days_to_pay_can_be_handed_over_as_a_file(
     rows = [line.split(",") for line in out.strip().splitlines()]
     assert status == 0
     assert rows[0] == ["month", "invoices", "average_days", "slowest_days"]
-    assert rows[1] == ["2026-03", "1", "23", "23"]
+    assert len(rows) == 1
+    status, out, _ = run(
+        capsys, "report", "dso", "--from", "2026-04-01", "--to", "2026-04-30", "--by-month", "--csv"
+    )
+    assert status == 0
+    assert out.splitlines()[1] == "2026-04,1,23,23"
 
 
 def test_the_interest_can_be_added_up_per_funder(
@@ -331,8 +340,12 @@ def test_the_rate_counts_what_was_invoiced_and_what_was_paid(
     assert len(rows) == 1
     assert rows[0]["funder"] == "FUN-001"
     assert rows[0]["invoiced_cents"] == 2400
-    assert rows[0]["collected_cents"] == 1200
-    assert rows[0]["rate_bp"] == 5000
+    assert rows[0]["collected_cents"] == 0
+    april = json_ok(
+        capsys, "report", "collection-rate", "--from", "2026-04-01", "--to", "2026-04-30"
+    )
+    assert april[0]["collected_cents"] == 1200
+    assert rows[0]["rate_bp"] == 0
 
 
 def test_a_payment_after_the_window_still_counts(
@@ -347,7 +360,11 @@ def test_a_payment_after_the_window_still_counts(
         capsys, "report", "collection-rate", "--from", "2026-03-01", "--to", "2026-03-31"
     )
 
-    assert rows[0]["rate_bp"] == 10_000
+    assert rows[0]["rate_bp"] == 0
+    september = json_ok(
+        capsys, "report", "collection-rate", "--from", "2026-09-01", "--to", "2026-09-30"
+    )
+    assert september[0]["collected_cents"] == 2400
 
 
 def test_a_void_invoice_is_not_billing(database: Database, issued: str) -> None:
@@ -355,7 +372,9 @@ def test_a_void_invoice_is_not_billing(database: Database, issued: str) -> None:
 
     rows = money_figures.collection_rate(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert rows == []
+    assert [row.invoiced_cents for row in rows] == [2400]
+    april = money_figures.collection_rate(database, start=date(2026, 4, 1), end=date(2026, 4, 30))
+    assert [row.invoiced_cents for row in april] == [-2400]
 
 
 def test_a_backwards_collection_window_is_refused(database: Database) -> None:
@@ -378,7 +397,7 @@ def test_the_rate_can_be_handed_over_as_a_file(
     rows = [line.split(",") for line in out.strip().splitlines()]
     assert status == 0
     assert rows[0] == ["funder", "invoices", "invoiced", "collected", "rate_percent"]
-    assert rows[1] == ["FUN-001", "1", "24.00", "12.00", "50.00"]
+    assert rows[1] == ["FUN-001", "1", "24.00", "0.00", "0.00"]
 
 
 def test_the_rate_can_be_read_month_by_month(capsys: pytest.CaptureFixture[str], desk: str) -> None:
@@ -401,7 +420,7 @@ def test_the_rate_can_be_read_month_by_month(capsys: pytest.CaptureFixture[str],
     assert len(rows) == 1
     assert rows[0]["month"] == "2026-03"
     assert rows[0]["invoiced_cents"] == 2400
-    assert rows[0]["rate_bp"] == 5000
+    assert rows[0]["rate_bp"] == 0
 
 
 def test_the_monthly_rate_can_be_handed_over_as_a_file(
@@ -427,7 +446,7 @@ def test_the_monthly_rate_can_be_handed_over_as_a_file(
     rows = [line.split(",") for line in out.strip().splitlines()]
     assert status == 0
     assert rows[0] == ["funder", "invoices", "invoiced", "collected", "rate_percent"]
-    assert rows[1] == ["2026-03", "1", "24.00", "12.00", "50.00"]
+    assert rows[1] == ["2026-03", "1", "24.00", "0.00", "0.00"]
 
 
 def test_the_interest_can_be_read_by_the_month_it_was_due(

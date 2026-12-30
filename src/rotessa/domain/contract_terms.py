@@ -73,7 +73,7 @@ def contract_terms(database: Database, *, as_of: date) -> ContractBook:
             retained_bp=funder.retained_bp,
             arrears_limit_cents=funder.arrears_limit_cents,
         )
-        for funder in party_store.list_funders(database)
+        for funder in party_store.list_funders(database, as_of=as_of)
     ]
     return ContractBook(
         as_of=as_of,

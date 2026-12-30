@@ -38,13 +38,7 @@ class CollectionRate:
 
 
 def collection_rate(database: Database, *, start: date, end: date) -> list[CollectionRate]:
-    """The share of a period's billing that has been collected, per funder.
-
-    The window is the invoices' own issue dates and the payments are counted whenever
-    they arrived, because the question is how much of that month's billing came in, not
-    how much arrived inside that month. A funder who pays late still scores here; that
-    is what the days-to-pay report is for.
-    """
+    """Cash received and signed billing during the same window, by funder."""
     _check_window(start, end)
     return [
         CollectionRate(
@@ -128,29 +122,15 @@ class MarginMonth:
 
 
 def margin_by_month(database: Database, *, start: date, end: date) -> list[MarginMonth]:
-    """Billing against the pay it took to deliver it, month by month.
-
-    Both sides are grouped by the month of the period they cover rather than the month
-    they were written, because a month's margin is about the care delivered in it: an
-    invoice issued late still belongs to the month it bills for.
-
-    The cost is what the pay runs cost for the same periods, which is the whole agency's
-    pay. It is a margin on the business, not on one funder: the pay lines name carers
-    rather than funders, and splitting them by funder would be an allocation rather
-    than a fact.
-    """
+    """Dated revenue against the pay runs for each month."""
     _check_window(start, end)
     revenue: dict[date, int] = {}
-    for invoice in billing_store.list_invoices(database):
-        if invoice.state.value == "void":
-            continue
-        if invoice.period_start < start or invoice.period_end > end:
-            continue
-        month = _month_start(invoice.period_start)
-        revenue[month] = revenue.get(month, 0) + invoice.total_cents
+    for key, _, amount in billing_store.billed_by_funder_month(database, start=start, end=end):
+        month = date.fromisoformat(key + "-01")
+        revenue[month] = revenue.get(month, 0) + amount
     cost: dict[date, int] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        month = _month_start(line.period_start)
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        month = _month_start(line.day_on)
         cost[month] = cost.get(month, 0) + line.amount_cents
     months = sorted(set(revenue) | set(cost))
     return [

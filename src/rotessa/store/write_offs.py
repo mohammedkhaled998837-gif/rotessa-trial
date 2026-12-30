@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from sqlite3 import Row
 
+from rotessa.store import ledger
 from rotessa.store.coerce import day, instant, store_day, store_instant
 from rotessa.store.database import Database
 from rotessa.store.records import WriteOff
@@ -61,10 +62,14 @@ def total(database: Database, invoice_id: str) -> int:
 
 def between(database: Database, *, start: date, end: date) -> list[WriteOff]:
     """Every write-off decided in a window, which is what a period report asks."""
-    rows = database.query_all(
-        f"SELECT {_COLUMNS} FROM invoice_write_offs WHERE written_off_on BETWEEN ? AND ? "
-        "ORDER BY written_off_on, id",
-        (store_day(start), store_day(end)),
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT t.* FROM movements m JOIN invoice_write_offs t ON t.id = m.event_id
+        WHERE m.kind = 'written_off' ORDER BY m.day_on, m.event_id
+    """,
     )
     return records(rows, to_record)
 
@@ -76,16 +81,15 @@ def between_with_invoice(database: Database, *, start: date, end: date) -> list[
     no use to the person reading it, so the join happens here rather than in the
     domain layer where it would be a second trip per row.
     """
-    return database.query_all(
-        "SELECT w.written_off_on AS written_off_on, w.amount_cents AS amount_cents, "
-        "       w.reason AS reason, w.created_by AS created_by, i.number AS number, "
-        "       f.reference AS funder "
-        "FROM invoice_write_offs w "
-        "JOIN invoices i ON i.id = w.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE w.written_off_on BETWEEN ? AND ? "
-        "ORDER BY w.written_off_on, w.rowid",
-        (store_day(start), store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT t.*, m.number, m.funder FROM movements m
+        JOIN invoice_write_offs t ON t.id = m.event_id
+        WHERE m.kind = 'written_off' ORDER BY m.day_on, t.rowid
+    """,
     )
 
 

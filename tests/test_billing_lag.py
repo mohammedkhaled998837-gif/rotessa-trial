@@ -98,7 +98,8 @@ def test_a_void_invoice_never_waited(database: Database, seeded: None) -> None:
         state=InvoiceState.VOID,
     )
 
-    assert billing_lag.billing_lag(database, **WINDOW).rows == ()
+    rows = billing_lag.billing_lag(database, **WINDOW).rows
+    assert [(r.invoices, r.median_days, r.billed_cents) for r in rows] == [(1, 10, 24_000)]
 
 
 def test_a_backwards_window_is_refused(database: Database, seeded: None) -> None:

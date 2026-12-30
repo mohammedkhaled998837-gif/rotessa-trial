@@ -92,7 +92,8 @@ def test_a_void_invoice_billed_nothing(database: Database, seeded: None) -> None
         state=InvoiceState.VOID,
     )
 
-    assert client_billing_trend.client_billing_trend(database, **WINDOW).rows == ()
+    rows = client_billing_trend.client_billing_trend(database, **WINDOW).rows
+    assert [(r.month_start, r.billed_cents) for r in rows] == [(date(2026, 2, 1), 20_000)]
 
 
 def test_a_backwards_window_is_refused(database: Database, seeded: None) -> None:

@@ -60,16 +60,16 @@ class PayRateTrend:
 
 
 def pay_rate_trend(database: Database, *, start: date, end: date) -> PayRateTrend:
-    """The pay rate month by month, read from the live pay lines."""
+    """The pay rate month by month, including dated withdrawals."""
     if end < start:
         raise InputError(
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
     counted: dict[date, list[int]] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        entry = counted.setdefault(line.period_start.replace(day=1), [0, 0, 0])
-        entry[0] += 1
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        entry = counted.setdefault(line.day_on.replace(day=1), [0, 0, 0])
+        entry[0] += int(line.kind == "run")
         entry[1] += line.minutes
         entry[2] += line.amount_cents
     months: list[RateMonth] = []

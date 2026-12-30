@@ -28,9 +28,11 @@ from rotessa.domain import billing, disputes, reminders
 from rotessa.errors import InputError
 from rotessa.specs.enums import PaymentMethod, ReminderChannel
 from rotessa.store import billing as billing_store
+from rotessa.store import ledger, pricing
 from rotessa.store import parties as party_store
 from rotessa.store import payments as payment_store
-from rotessa.store.settings import default_tax_bp
+from rotessa.store import refunds as refund_store
+from rotessa.store import write_offs as write_off_store
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -55,8 +57,10 @@ def _register_lifecycle(
         "--tax-bp",
         type=int,
         default=None,
-        help="tax in basis points (default: tax.default_bp)",
+        help="override the saved or dated tax rate in basis points",
     )
+    build.add_argument("--tax-reason", help="why the tax rate was entered by hand")
+    build.add_argument("--description", help="description printed beside the funded minutes")
     common.add_write_flags(build)
     build.set_defaults(handler=handle_build)
 
@@ -245,7 +249,9 @@ def handle_build(ctx: CliContext, args: argparse.Namespace) -> int:
         period_start=args.start,
         period_end=args.end,
         actor=ctx.require_actor(),
-        tax_bp=default_tax_bp(ctx.database) if args.tax_bp is None else args.tax_bp,
+        tax_bp=args.tax_bp,
+        tax_reason=args.tax_reason,
+        description=args.description,
     )
     return _emit_invoice(ctx, invoice.number)
 
@@ -326,7 +332,14 @@ def handle_dispute(ctx: CliContext, args: argparse.Namespace) -> int:
                 invoice,
                 billing_store.lines_for(ctx.database, invoice.id),
                 payment_store.payments_for(ctx.database, invoice.id),
+                terms=pricing.for_invoice(ctx.database, invoice.id),
                 disputed_cents=billing_store.open_disputed(ctx.database, invoice.id),
+                due_cents=billing_store.outstanding(ctx.database, invoice.id),
+                refunded_cents=refund_store.total(ctx.database, invoice.id),
+                carried_cents=ledger.carried_reductions(ctx.database, invoice.id).get(
+                    invoice.id, 0
+                ),
+                written_off_cents=write_off_store.total(ctx.database, invoice.id),
             ),
             "dispute": render.dispute_payload(dispute),
         },
@@ -361,7 +374,14 @@ def handle_settle(ctx: CliContext, args: argparse.Namespace) -> int:
                 invoice,
                 billing_store.lines_for(ctx.database, invoice.id),
                 payment_store.payments_for(ctx.database, invoice.id),
+                terms=pricing.for_invoice(ctx.database, invoice.id),
                 disputed_cents=billing_store.open_disputed(ctx.database, invoice.id),
+                due_cents=billing_store.outstanding(ctx.database, invoice.id),
+                refunded_cents=refund_store.total(ctx.database, invoice.id),
+                carried_cents=ledger.carried_reductions(ctx.database, invoice.id).get(
+                    invoice.id, 0
+                ),
+                written_off_cents=write_off_store.total(ctx.database, invoice.id),
             ),
             "dispute": render.dispute_payload(dispute),
         },

@@ -50,7 +50,14 @@ def test_no_retention_leaves_the_total_alone(database: Database, seeded: None) -
 
 
 def test_the_rate_is_taken_off_the_total_and_recorded(database: Database, seeded: None) -> None:
-    arrears.set_retention(database, CLOCK, funder_reference="FUN-001", retained_bp=500, actor="sam")
+    arrears.set_retention(
+        database,
+        CLOCK,
+        funder_reference="FUN-001",
+        retained_bp=500,
+        actor="sam",
+        effective_from=MONDAY,
+    )
     number = invoice_for(database)
     invoice = billing_store.find_invoice(database, number)
     assert invoice is not None
@@ -86,7 +93,14 @@ def test_a_rate_outside_a_percentage_is_refused(
 
 
 def test_the_report_says_what_each_funder_is_holding(database: Database, seeded: None) -> None:
-    arrears.set_retention(database, CLOCK, funder_reference="FUN-001", retained_bp=500, actor="sam")
+    arrears.set_retention(
+        database,
+        CLOCK,
+        funder_reference="FUN-001",
+        retained_bp=500,
+        actor="sam",
+        effective_from=MONDAY,
+    )
     invoice_for(database)
 
     rows = provision.retained(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
@@ -129,7 +143,14 @@ def test_the_invoice_says_what_was_retained(capsys: pytest.CaptureFixture[str], 
 
 
 def test_the_report_can_be_narrowed_to_one_funder(database: Database, seeded: None) -> None:
-    arrears.set_retention(database, CLOCK, funder_reference="FUN-001", retained_bp=500, actor="sam")
+    arrears.set_retention(
+        database,
+        CLOCK,
+        funder_reference="FUN-001",
+        retained_bp=500,
+        actor="sam",
+        effective_from=MONDAY,
+    )
     invoice_for(database)
 
     ours = provision.retained(
@@ -150,7 +171,14 @@ def test_the_report_can_be_narrowed_to_one_funder(database: Database, seeded: No
 
 
 def a_held_invoice(database: Database, *, issued_on: date) -> str:
-    arrears.set_retention(database, CLOCK, funder_reference="FUN-001", retained_bp=500, actor="sam")
+    arrears.set_retention(
+        database,
+        CLOCK,
+        funder_reference="FUN-001",
+        retained_bp=500,
+        actor="sam",
+        effective_from=MONDAY,
+    )
     a_visit(database, CLOCK.now(), day_on=MONDAY, minutes=60)
     invoice = billing.build_invoice(
         database,
@@ -205,7 +233,7 @@ def test_a_voided_invoice_holds_nothing(database: Database, seeded: None) -> Non
 
 def test_the_command_reports_the_bands(capsys: pytest.CaptureFixture[str], desk: str) -> None:
     seed(capsys)
-    run(capsys, "funder", "retention", "FUN-001", "--percent", "5")
+    run(capsys, "funder", "retention", "FUN-001", "--percent", "5", "--from", "2026-03-02")
     a_completed_visit(capsys)
     an_issued_invoice(capsys)
 
@@ -259,7 +287,7 @@ def test_the_command_adds_the_retention_up_per_funder(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
-    run(capsys, "funder", "retention", "FUN-001", "--percent", "5")
+    run(capsys, "funder", "retention", "FUN-001", "--percent", "5", "--from", "2026-03-02")
     a_completed_visit(capsys)
     an_issued_invoice(capsys)
 
@@ -274,7 +302,7 @@ def test_the_funder_totals_for_retention_can_be_handed_over_as_a_file(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
-    run(capsys, "funder", "retention", "FUN-001", "--percent", "5")
+    run(capsys, "funder", "retention", "FUN-001", "--percent", "5", "--from", "2026-03-02")
     a_completed_visit(capsys)
     an_issued_invoice(capsys)
 
@@ -292,7 +320,7 @@ def test_the_retention_can_be_grouped_by_month(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
-    run(capsys, "funder", "retention", "FUN-001", "--percent", "5")
+    run(capsys, "funder", "retention", "FUN-001", "--percent", "5", "--from", "2026-03-02")
     a_completed_visit(capsys)
     an_issued_invoice(capsys)
 
@@ -309,7 +337,7 @@ def test_the_retention_months_can_be_handed_over_as_a_file(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
-    run(capsys, "funder", "retention", "FUN-001", "--percent", "5")
+    run(capsys, "funder", "retention", "FUN-001", "--percent", "5", "--from", "2026-03-02")
     a_completed_visit(capsys)
     an_issued_invoice(capsys)
 

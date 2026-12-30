@@ -10,14 +10,12 @@ account, so an unpaid stretch does not hide behind a paid one.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
-from rotessa.store.records import PayLine
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,19 +83,20 @@ def pay_hour_trend(database: Database, *, start: date, end: date) -> PayHourTren
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    lines: Sequence[PayLine] = pay_line_store.pay_lines_in(database, start=start, end=end)
+    lines = pay_line_store.pay_movements(database, start=start, end=end, include_payments=True)
 
     months: list[PayHourMonth] = []
     for month in _span(start, end):
-        in_month = [line for line in lines if _month_start(line.period_start) == month]
-        paid = [line for line in in_month if line.paid_on is not None]
+        entries = [line for line in lines if _month_start(line.day_on) == month]
+        in_month = [line for line in entries if line.kind != "payment"]
+        paid = [line for line in entries if line.kind == "payment"]
         months.append(
             PayHourMonth(
                 month_start=month,
                 minutes=sum(line.minutes for line in in_month),
-                paid_minutes=sum(line.minutes for line in paid),
+                paid_minutes=-sum(line.minutes for line in paid),
                 amount_cents=sum(line.amount_cents for line in in_month),
-                paid_cents=sum(line.amount_cents for line in paid),
+                paid_cents=-sum(line.amount_cents for line in paid),
             )
         )
     return PayHourTrend(months=tuple(months))

@@ -81,7 +81,8 @@ def test_a_void_invoice_claims_nothing(database: Database, seeded: None) -> None
 
     report = billing_hours.billing_hours(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert report.billed_minutes == 0
+    # Only the issue has a date. No withdrawal can be assigned to March.
+    assert report.billed_minutes == 120
 
 
 def test_a_quiet_month_keeps_its_row(database: Database, seeded: None) -> None:

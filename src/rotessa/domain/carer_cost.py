@@ -51,7 +51,7 @@ def carer_cost(database: Database, *, start: date, end: date) -> list[CarerCost]
             context={"field": "to", "value": end.isoformat()},
         )
     cost: dict[str, int] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
         cost[line.carer_id] = cost.get(line.carer_id, 0) + line.amount_cents
     delivered: dict[str, list[int]] = {}
     for visit in visit_store.completed_between(database, start=start, end=end):

@@ -6,6 +6,7 @@ from datetime import date
 from sqlite3 import Row
 
 from rotessa.errors import NotFoundError
+from rotessa.store import ledger
 from rotessa.store.billing import (
     DISPUTED_SUBQUERY,
     DUE_EXPRESSION,
@@ -70,16 +71,14 @@ def total(database: Database, invoice_id: str) -> int:
 
 def between_with_invoice(database: Database, *, start: date, end: date) -> list[Row]:
     """Every refund sent in a window, with the invoice number and the funder."""
-    return database.query_all(
-        "SELECT r.refunded_on AS refunded_on, r.amount_cents AS amount_cents, "
-        "       r.reason AS reason, r.created_by AS created_by, i.number AS number, "
-        "       f.reference AS funder "
-        "FROM invoice_refunds r "
-        "JOIN invoices i ON i.id = r.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE r.refunded_on BETWEEN ? AND ? "
-        "ORDER BY r.refunded_on, r.rowid",
-        (store_day(start), store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT t.*, m.number, m.funder FROM movements m JOIN invoice_refunds t ON t.id = m.event_id
+        WHERE m.kind = 'refund' ORDER BY m.day_on, t.rowid
+    """,
     )
 
 
@@ -120,15 +119,20 @@ def balance_after_refund(database: Database, invoice_id: str) -> int:
     )
     if row is None:
         raise NotFoundError("no such invoice", context={"invoice_id": invoice_id})
-    return int(str(row["due"]))
+    carried = ledger.carried_reductions(database, invoice_id).get(invoice_id, 0)
+    return max(0, int(row["due"]) - carried)
 
 
 def sent_between(database: Database, *, start: date, end: date) -> list[Row]:
     """Refunds sent in a window, by day, for the cash view."""
-    return database.query_all(
-        "SELECT refunded_on AS day_on, sum(amount_cents) AS amount FROM invoice_refunds "
-        "WHERE refunded_on BETWEEN ? AND ? GROUP BY refunded_on ORDER BY refunded_on",
-        (store_day(start), store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT day_on, sum(amount) AS amount FROM movements
+        WHERE kind = 'refund' GROUP BY day_on ORDER BY day_on
+    """,
     )
 
 

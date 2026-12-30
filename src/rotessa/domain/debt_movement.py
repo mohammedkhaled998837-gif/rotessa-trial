@@ -1,10 +1,7 @@
 """What moved the debt, month by month, and what it came to.
 
-An ageing report says what is owed now; a cash report says what arrived. Neither
-answers the question a month-end reconciliation starts with, which is why the
-balance is what it is: five movements, each dated, rolled forward from an opening
-figure. The closing figure of one month is the opening figure of the next, and the
-last closing figure is what the funders owe at the end of the window.
+Start with everything posted before the window. Each month opens with the
+previous closing balance and includes only the dates inside the window.
 
 A dispute does not appear here. It holds money back without changing what was
 asked for, so it belongs with the arguments, and a ledger that quietly treated a
@@ -63,7 +60,7 @@ def debt_movement(
     end: date,
     funder_reference: str | None = None,
 ) -> list[DebtMonth]:
-    """Every month in the window, with the five movements and the balance they leave.
+    """Every month in the window, with the dated movements and the balance they leave.
 
     Months with nothing in them are kept: a month that disappears from a
     reconciliation is a month somebody has to explain, and the closing figure has
@@ -76,9 +73,9 @@ def debt_movement(
         )
     wanted = funder_reference.strip().upper() if funder_reference else None
     first = _month_start(start)
-    rows = ledger.movements_between(database, start=first, end=end, funder_reference=wanted)
+    rows = ledger.movements_between(database, start=start, end=end, funder_reference=wanted)
     by_month = {str(row["month"]): row for row in rows}
-    opening = ledger.balance_before(database, day=first, funder_reference=wanted)
+    opening = ledger.balance_before(database, day=start, funder_reference=wanted)
     months: list[DebtMonth] = []
     month = first
     while month <= end:
@@ -111,14 +108,20 @@ class FunderBalance:
     balance_cents: int
 
 
-def balances_by_funder(database: Database, *, as_of: date) -> list[FunderBalance]:
+def balances_by_funder(
+    database: Database, *, as_of: date, funder_reference: str | None = None
+) -> list[FunderBalance]:
     """The closing balance of the ledger, split by funder.
 
     The movement report rolls one balance forward; this says how it is spread, which
-    is the first question after "what is the balance". It reads the same five
+    is the first question after "what is the balance". It reads the same dated
     movements, so the funders add up to the closing figure the report shows.
     """
     return [
         FunderBalance(funder_reference=str(row["funder"]), balance_cents=int(str(row["balance"])))
-        for row in ledger.balances_by_funder(database, day=as_of)
+        for row in ledger.balances_by_funder(
+            database,
+            day=as_of,
+            funder_reference=funder_reference.strip().upper() if funder_reference else None,
+        )
     ]

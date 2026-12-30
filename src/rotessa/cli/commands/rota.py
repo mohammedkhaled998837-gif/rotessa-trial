@@ -13,6 +13,7 @@ from rotessa.cli.commands.visits import (
     handle_assign,
     handle_cancel,
     handle_complete,
+    handle_correct,
     handle_day,
     handle_miss,
     handle_move,
@@ -112,6 +113,14 @@ def register_visits(subparsers: argparse._SubParsersAction[argparse.ArgumentPars
     )
     common.add_write_flags(complete)
     complete.set_defaults(handler=handle_complete)
+    correct = visit_actions.add_parser(
+        "correct", help="correct a completed visit's delivered minutes"
+    )
+    correct.add_argument("visit_id")
+    correct.add_argument("--minutes", required=True, type=int)
+    correct.add_argument("--reason", required=True)
+    common.add_write_flags(correct)
+    correct.set_defaults(handler=handle_correct)
     miss = visit_actions.add_parser("miss", help="record that a visit did not happen")
     miss.add_argument("visit_id")
     miss.add_argument("--reason", required=True)

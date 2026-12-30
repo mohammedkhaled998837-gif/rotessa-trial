@@ -20,6 +20,7 @@ from rotessa.specs.enums import InvoiceState, PaymentMethod
 from rotessa.specs.transitions import INVOICE_MOVES, require_transition
 from rotessa.store import billing as billing_store
 from rotessa.store import credits as credit_store
+from rotessa.store import ledger
 from rotessa.store import payments as payment_store
 from rotessa.store.coerce import store_instant
 from rotessa.store.database import Database
@@ -39,11 +40,21 @@ def _status_after_payment(database: Database, invoice: Invoice) -> InvoiceState:
     return InvoiceState.ISSUED
 
 
-def _issued_invoice(database: Database, number: str, *, action: str) -> Invoice:
+def _issued_invoice(
+    database: Database, number: str, *, action: str, received_on: date | None = None
+) -> Invoice:
     """The invoice with this number, refusing one that cannot take a movement."""
     invoice = billing_store.find_invoice(database, number)
     if invoice is None:
         raise InputError("no invoice with that number", context={"number": number})
+    if (
+        invoice.state is InvoiceState.VOID
+        and received_on is not None
+        and invoice.issued_on is not None
+        and invoice.voided_on is not None
+        and invoice.issued_on <= received_on < invoice.voided_on
+    ):
+        return invoice
     if invoice.state in (InvoiceState.DRAFT, InvoiceState.VOID):
         raise RuleError(
             f"invoice {invoice.number} is {invoice.state}",
@@ -70,12 +81,13 @@ def record_payment(
             "a payment must be greater than zero",
             context={"field": "amount", "value": str(amount_cents)},
         )
-    invoice = _issued_invoice(database, number, action="payment")
+    day = received_on or clock.today()
+    invoice = _issued_invoice(database, number, action="payment", received_on=day)
     twin = payment_store.duplicate_payment(
         database,
         invoice_id=invoice.id,
         amount_cents=amount_cents,
-        received_on=received_on or clock.today(),
+        received_on=day,
         reference=reference,
     )
     if twin is not None:
@@ -92,13 +104,30 @@ def record_payment(
             },
         )
     outstanding = billing_store.outstanding(database, invoice.id)
+    if invoice.issued_on is not None and invoice.issued_on <= day < clock.today():
+        # A receipt entered late can predate a withdrawal or credit. Check the
+        # claim then, while reserving cash already booked on later days.
+        events = ledger.movements(database, invoice_id=invoice.id)
+        if any(
+            row["kind"] in ("void", "credit") and row["day_on"] > day.isoformat() for row in events
+        ):
+            available = sum(
+                row["amount"]
+                for row in events
+                if row["day_on"] <= day.isoformat() or row["kind"] == "payment"
+            )
+            outstanding = max(
+                outstanding,
+                available
+                - billing_store.open_disputed(database, invoice.id)
+                - ledger.carried_reductions(database, invoice.id).get(invoice.id, 0),
+            )
     if amount_cents > outstanding:
         raise RuleError(
             "the payment is larger than the amount owed",
             hint=f"{format_cents(outstanding)} is outstanding on {invoice.number}",
             context={"number": invoice.number, "outstanding_cents": outstanding},
         )
-    day = received_on or clock.today()
     refuse_future(
         day,
         today=clock.today(),
@@ -125,7 +154,11 @@ def record_payment(
             database,
             invoice.id,
             {
-                "state": str(_status_after_payment(database, current)),
+                "state": str(
+                    current.state
+                    if current.state is InvoiceState.VOID
+                    else _status_after_payment(database, current)
+                ),
                 "updated_at": store_instant(now),
             },
         )
@@ -180,6 +213,12 @@ def credit_invoice(
             context={"number": invoice.number, "outstanding_cents": outstanding},
         )
     day_on = issued_on or clock.today()
+    refuse_future(
+        day_on,
+        today=clock.today(),
+        field="issued_on",
+        message="a credit cannot be dated in the future",
+    )
     with database.transaction():
         now = clock.now()
         credit_store.insert(
@@ -253,7 +292,11 @@ def void_invoice(
         billing_store.update_invoice(
             database,
             invoice.id,
-            {"state": str(InvoiceState.VOID), "updated_at": store_instant(clock.now())},
+            {
+                "state": str(InvoiceState.VOID),
+                "voided_on": clock.today().isoformat(),
+                "updated_at": store_instant(clock.now()),
+            },
         )
         journal(
             database,

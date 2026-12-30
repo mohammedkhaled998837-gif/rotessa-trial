@@ -127,7 +127,7 @@ def test_a_void_invoice_is_not_billing(database: Database, seeded: None) -> None
 
     figure = concentration.concentration(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert figure.billed_cents == 2_400
+    assert figure.billed_cents == 11_400  # 24.00 + 90.00, no dated reversal
 
 
 def test_an_invoice_issued_outside_the_window_is_left_out(database: Database, seeded: None) -> None:

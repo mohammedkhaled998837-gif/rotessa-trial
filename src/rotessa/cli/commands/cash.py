@@ -218,7 +218,9 @@ def handle_ageing(ctx: CliContext, args: argparse.Namespace) -> int:
 
 def handle_dso(ctx: CliContext, args: argparse.Namespace) -> int:
     if args.by_month:
-        months = money_groups.dso_by_month(ctx.database, start=args.start, end=args.end)
+        months = money_groups.dso_by_month(
+            ctx.database, start=args.start, end=args.end, funder_reference=args.funder
+        )
         ctx.emit(
             [
                 {

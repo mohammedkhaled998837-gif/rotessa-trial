@@ -4,8 +4,8 @@ The pay mix says how a month's wage bill splits between employed and bank staff 
 trend says what an hour cost. Neither says how big the run itself was: a month that paid the same
 money to twice as many carers is a month with twice the admin and half the hours each.
 
-The month is the month a pay period starts in, which is the month the run belongs to in every other
-money report, and the carers are the ones the month's runs named.
+The first run accrues at the start of the pay period. Later withdrawals and
+replacement runs change costs in the month they are posted.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ class RunMonth:
     carers: int
     minutes: int
     amount_cents: int
+    voided_cents: int = 0
 
     @property
     def average_cents(self) -> int:
@@ -60,12 +61,14 @@ def pay_run_trend(database: Database, *, start: date, end: date) -> PayRunTrend:
         )
     counted: dict[date, list[int]] = {}
     carers: dict[date, set[str]] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        month = line.period_start.replace(day=1)
-        running = counted.setdefault(month, [0, 0, 0])
-        running[0] += 1
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        month = line.day_on.replace(day=1)
+        running = counted.setdefault(month, [0, 0, 0, 0])
+        running[0] += int(line.kind == "run")
         running[1] += line.minutes
         running[2] += line.amount_cents
+        if line.kind == "void":
+            running[3] -= line.amount_cents
         carers.setdefault(month, set()).add(line.carer_id)
     rows = [
         RunMonth(
@@ -74,7 +77,8 @@ def pay_run_trend(database: Database, *, start: date, end: date) -> PayRunTrend:
             carers=len(carers[month]),
             minutes=minutes,
             amount_cents=amount,
+            voided_cents=voided,
         )
-        for month, (runs, minutes, amount) in counted.items()
+        for month, (runs, minutes, amount, voided) in counted.items()
     ]
     return PayRunTrend(rows=tuple(sorted(rows, key=lambda row: row.month_start)))

@@ -10,15 +10,17 @@ and the pay line both use.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from rotessa.clock import UTC, Clock
 from rotessa.domain.journal import journal
 from rotessa.domain.publication import require_republish
 from rotessa.domain.timeframe import minute_of_day
+from rotessa.domain.timeline import refuse_future
 from rotessa.errors import InputError, RuleError
 from rotessa.specs.enums import VisitState
 from rotessa.specs.transitions import VISIT_MOVES, require_transition
+from rotessa.store import billing_reports, parties, pay_lines
 from rotessa.store import visits as visit_store
 from rotessa.store.coerce import store_instant
 from rotessa.store.database import Database
@@ -135,6 +137,12 @@ def start(
             context={"visit_id": visit.id},
         )
     moment = clock.local(at or clock.now())
+    refuse_future(
+        moment.date(),
+        today=clock.today(),
+        field="started_at",
+        message="a visit cannot start in the future",
+    )
     if moment.date() < visit.visit_date:
         raise RuleError(
             "a visit cannot start before the day it is scheduled for",
@@ -217,6 +225,25 @@ def complete(
             context={"visit_id": visit.id, "minutes": str(delivered)},
         )
     moment = at or clock.now()
+    refuse_future(
+        clock.local(moment).date(),
+        today=clock.today(),
+        field="completed_at",
+        message="a visit cannot be completed in the future",
+    )
+    client = parties.get_client(database, visit.client_id)
+    covered = billing_reports.overlapping_period_invoice(
+        database,
+        funder_id=client.funder_id,
+        period_start=visit.visit_date,
+        period_end=visit.visit_date,
+    )
+    if covered is not None:
+        raise RuleError(
+            "the visit falls in a period already invoiced",
+            hint="correct the invoice before adding care to that period",
+            context={"invoice": covered.number, "visit_id": visit.id},
+        )
     _move(
         database,
         clock,
@@ -230,6 +257,46 @@ def complete(
         },
         detail={"short": short, "long": long, "minutes": delivered},
     )
+    return visit_store.get(database, visit.id)
+
+
+def correct_minutes(
+    database: Database, clock: Clock, *, visit_id: str, minutes: int, reason: str, actor: str
+) -> Visit:
+    """Correct a completed visit only after withdrawing any bills and pay runs."""
+    if not reason.strip() or not 0 <= minutes <= 24 * 60:
+        raise InputError("a correction needs a reason and 0 to 1440 delivered minutes")
+    with database.transaction():
+        visit = visit_store.get(database, visit_id)
+        if visit.state is not VisitState.COMPLETED:
+            raise RuleError("only a completed visit can be corrected")
+        client = parties.get_client(database, visit.client_id)
+        day = visit.visit_date
+        bill = billing_reports.overlapping_period_invoice(
+            database, funder_id=client.funder_id, period_start=day, period_end=day
+        )
+        if bill is not None:
+            raise RuleError(f"the visit is covered by invoice {bill.number}")
+        if any(
+            line.carer_id == visit.carer_id
+            for line in pay_lines.covering_between(database, start=day, end=day)
+        ):
+            raise RuleError("the visit is covered by a pay run")
+        visit_store.update(
+            database,
+            visit.id,
+            {"minutes_delivered": minutes, "updated_at": store_instant(clock.now())},
+            expected_updated_at=visit.updated_at,
+        )
+        journal(
+            database,
+            clock,
+            actor,
+            action="visit.correct_minutes",
+            entity="visit",
+            entity_id=visit.id,
+            detail={"before": delivered_minutes(visit), "after": minutes, "reason": reason.strip()},
+        )
     return visit_store.get(database, visit.id)
 
 
@@ -326,5 +393,10 @@ def overdue(
     cutoff = minute_of_day(local_now)
     today = local_now.date()
     open_states = [VisitState.PLANNED, VisitState.ASSIGNED, VisitState.IN_PROGRESS]
-    rows = visit_store.between(database, start=today, end=today, states=open_states)
-    return [visit for visit in rows if visit.window_end_minute + grace_minutes <= cutoff]
+    rows = visit_store.between(database, start=date.min, end=today, states=open_states)
+    return [
+        visit
+        for visit in rows
+        if visit.window_end_minute + grace_minutes
+        <= (today - visit.visit_date).days * 1440 + cutoff
+    ]

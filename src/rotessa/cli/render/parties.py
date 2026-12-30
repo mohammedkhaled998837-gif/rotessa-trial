@@ -27,6 +27,7 @@ def funder_payload(funder: Funder) -> dict[str, Any]:
         "name": funder.name,
         "hourly_rate_cents": funder.hourly_rate_cents,
         "funded_minutes_per_week": funder.funded_minutes_per_week,
+        "retained_bp": funder.retained_bp,
         "payment_terms_days": funder.payment_terms_days,
         "status": str(funder.status),
     }

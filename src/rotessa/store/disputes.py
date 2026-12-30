@@ -102,8 +102,8 @@ def open_disputes(database: Database, *, as_of: date) -> list[InvoiceDispute]:
     """
     rows = database.query_all(
         f"SELECT {_COLUMNS} FROM invoice_disputes "
-        "WHERE resolved_on IS NULL AND opened_on <= ? ORDER BY opened_on, id",
-        (as_of.isoformat(),),
+        "WHERE opened_on <= ? AND (resolved_on IS NULL OR resolved_on > ?) ORDER BY opened_on, id",
+        (as_of.isoformat(), as_of.isoformat()),
     )
     return records(rows, to_record)
 

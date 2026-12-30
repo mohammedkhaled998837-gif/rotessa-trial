@@ -12,6 +12,8 @@ invoice number and leave a gap.
 
 from __future__ import annotations
 
+from datetime import date
+
 from rotessa.errors import ConfigError, StorageError
 from rotessa.money import parse_rate_bp
 from rotessa.store.database import Database
@@ -93,7 +95,9 @@ def int_setting(database: Database, key: str, *, minimum: int = 0) -> int:
     return value
 
 
-def set_setting(database: Database, key: str, value: str, *, updated_at: str) -> None:
+def set_setting(
+    database: Database, key: str, value: str, *, updated_at: str, effective_from: date | None = None
+) -> None:
     if not key.strip():
         raise ConfigError("setting key must not be blank")
     if key not in DEFAULT_SETTINGS:
@@ -109,6 +113,13 @@ def set_setting(database: Database, key: str, value: str, *, updated_at: str) ->
             "updated_at = excluded.updated_at",
             (key, value, updated_at),
         )
+        if key == "tax.default_bp":
+            day = effective_from.isoformat() if effective_from else updated_at[:10]
+            database.execute(
+                """INSERT INTO tax_defaults (effective_from, tax_bp) VALUES (?, ?)
+                ON CONFLICT(effective_from, migrated) DO UPDATE SET tax_bp = excluded.tax_bp""",
+                (day, default_tax_bp(database)),
+            )
 
 
 def all_settings(database: Database) -> dict[str, str]:

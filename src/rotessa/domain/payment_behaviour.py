@@ -45,7 +45,7 @@ class FunderBehaviour:
 
 
 def payment_behaviour(database: Database, *, start: date, end: date) -> list[FunderBehaviour]:
-    """Every funder whose invoices issued in the window were paid off, the latest first."""
+    """Every funder whose invoices were paid off in the window, the latest first."""
     if end < start:
         raise InputError(
             "the window ends before it starts",

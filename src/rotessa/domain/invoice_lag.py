@@ -18,7 +18,7 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
-from rotessa.store import parties as party_store
+from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
 
@@ -70,19 +70,15 @@ def invoice_lag(database: Database, *, start: date, end: date) -> InvoiceLag:
             context={"field": "to", "value": end.isoformat()},
         )
     totals: dict[str, list[int]] = {}
-    drafts = 0
-    for invoice in billing_store.list_invoices(database):
-        if invoice.state.value == "void":
-            continue
-        if invoice.issued_on is None:
-            if start <= invoice.period_end <= end:
-                drafts += 1
-            continue
-        if invoice.issued_on < start or invoice.issued_on > end:
-            continue
-        funder = party_store.get_funder(database, invoice.funder_id)
-        days = (invoice.issued_on - invoice.period_end).days
-        entry = totals.setdefault(funder.reference, [0, 0, 0])
+    drafts = sum(
+        invoice.state.value == "draft" and start <= invoice.period_end <= end
+        for invoice in billing_store.list_invoices(database)
+    )
+    for funder, period_end, issued_on, _ in billing_reports.issued_by_funder(
+        database, start=start, end=end, issues_only=True
+    ):
+        days = (issued_on - period_end).days
+        entry = totals.setdefault(funder, [0, 0, 0])
         entry[0] += 1
         entry[1] += days
         entry[2] = max(entry[2], days)

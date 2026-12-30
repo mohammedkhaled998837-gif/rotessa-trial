@@ -12,6 +12,7 @@ from datetime import date
 from rotessa.clock import Clock
 from rotessa.domain.journal import journal
 from rotessa.domain.payments import _issued_invoice
+from rotessa.domain.timeline import refuse_future
 from rotessa.errors import InputError, RuleError
 from rotessa.ids import new_id
 from rotessa.money import format_cents
@@ -49,6 +50,12 @@ def write_off(
     if not reason.strip():
         raise InputError("a write-off needs a reason", hint="pass --reason")
     invoice = _issued_invoice(database, number, action="write-off")
+    refuse_future(
+        written_off_on or clock.today(),
+        today=clock.today(),
+        field="written_off_on",
+        message="a write-off cannot be dated in the future",
+    )
     outstanding = billing_store.outstanding(database, invoice.id)
     if outstanding == 0:
         raise RuleError(

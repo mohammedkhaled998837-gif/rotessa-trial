@@ -18,13 +18,8 @@ from datetime import date
 
 from rotessa.domain.parties import require_funder
 from rotessa.errors import InputError
-from rotessa.specs.enums import InvoiceState
-from rotessa.store import billing as billing_store
-from rotessa.store import billing_reports
-from rotessa.store import credits as credit_store
+from rotessa.store import billing_reports, ledger
 from rotessa.store import disputes as dispute_store
-from rotessa.store import payments as payment_store
-from rotessa.store import refunds as refund_store
 from rotessa.store.database import Database
 
 KIND_INVOICE = "invoice"
@@ -32,7 +27,7 @@ KIND_CREDIT = "credit"
 KIND_PAYMENT = "payment"
 KIND_REFUND = "refund"
 KIND_VOID = "void"
-_ORDER = {KIND_INVOICE: 0, KIND_CREDIT: 1, KIND_PAYMENT: 2, KIND_REFUND: 3, KIND_VOID: 4}
+KIND_WRITE_OFF = "written_off"
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +57,7 @@ class Statement:
     #: It is reported beside the balance because a finance team reading the
     #: statement asks which part of it is waiting on them.
     in_query_cents: int = 0
+    notices: tuple[str, ...] = ()
 
     @property
     def closing_cents(self) -> int:
@@ -88,61 +84,9 @@ class Statement:
         """What was withdrawn, as a positive figure."""
         return -sum(line.amount_cents for line in self.lines if line.kind == KIND_VOID)
 
-
-def _movements(database: Database, funder_id: str) -> list[tuple[date, str, str, str, int]]:
-    """Every dated movement on a funder's account, oldest first."""
-    movements: list[tuple[date, str, str, str, int]] = []
-    for invoice in billing_reports.invoices_for_funder(database, funder_id):
-        if invoice.issued_on is None:
-            continue
-        movements.append(
-            (
-                # The claim belongs to the period it covers, not to the morning it was typed:
-                # a March invoice issued in April is still March's money, and a statement for
-                # March that hides it reads as if nothing was billed.
-                invoice.period_end,
-                KIND_INVOICE,
-                invoice.number,
-                f"{invoice.period_start.isoformat()}..{invoice.period_end.isoformat()}",
-                invoice.total_cents,
-            )
-        )
-        for note in credit_store.for_invoice(database, invoice.id):
-            movements.append(
-                (note.issued_on, KIND_CREDIT, invoice.number, note.reason, -note.amount_cents)
-            )
-        for refund in refund_store.for_invoice(database, invoice.id):
-            # Money sent back puts the debt on the account again, so it reads as a claim
-            # rather than as a payment: the funder's balance grows by what was returned.
-            movements.append(
-                (
-                    refund.refunded_on,
-                    KIND_REFUND,
-                    invoice.number,
-                    refund.reason,
-                    refund.amount_cents,
-                )
-            )
-        for payment in payment_store.payments_for(database, invoice.id):
-            detail = payment.reference or str(payment.method)
-            movements.append(
-                (payment.received_on, KIND_PAYMENT, invoice.number, detail, -payment.amount_cents)
-            )
-        if invoice.state is InvoiceState.VOID:
-            # A withdrawn invoice is a movement, not a gap: the claim it made and
-            # the reversal have to sit in the same account, or the statement
-            # silently forgets that the invoice was ever raised.
-            movements.append(
-                (
-                    invoice.issued_on,
-                    KIND_VOID,
-                    invoice.number,
-                    "invoice voided",
-                    -invoice.total_cents,
-                )
-            )
-    movements.sort(key=lambda item: (item[0], _ORDER[item[1]], item[2]))
-    return movements
+    @property
+    def written_off_cents(self) -> int:
+        return -sum(line.amount_cents for line in self.lines if line.kind == KIND_WRITE_OFF)
 
 
 def for_funder(database: Database, *, funder_reference: str, start: date, end: date) -> Statement:
@@ -153,27 +97,36 @@ def for_funder(database: Database, *, funder_reference: str, start: date, end: d
             context={"start": start.isoformat(), "end": end.isoformat()},
         )
     funder = require_funder(database, funder_reference)
-    opening = sum(amount for on, _, _, _, amount in _movements(database, funder.id) if on < start)
-    balance = opening
+    opening = 0
+    balance = 0
     lines: list[StatementLine] = []
-    for on, kind, reference, detail, amount in _movements(database, funder.id):
-        if not start <= on <= end:
+    for row in ledger.movements(database, end=end, funder_reference=funder.reference):
+        on = date.fromisoformat(row["day_on"])
+        balance += row["amount"]
+        if on < start:
+            opening = balance
             continue
-        balance += amount
         lines.append(
             StatementLine(
                 on=on,
-                kind=kind,
-                reference=reference,
-                detail=detail,
-                amount_cents=amount,
+                kind=row["kind"],
+                reference=row["number"],
+                detail=row["detail"],
+                amount_cents=row["amount"],
                 balance_cents=balance,
             )
         )
     in_query = 0
-    for invoice in billing_store.list_invoices(database, funder_id=funder.id):
+    notices: list[str] = []
+    for invoice in billing_reports.invoices_for_funder(database, funder.id):
+        if invoice.issued_on is None or invoice.issued_on > end:
+            continue
+        if invoice.voided_on is None and invoice.void_notice:
+            notices.append(f"{invoice.number}: {invoice.void_notice}")
         for dispute in dispute_store.for_invoice(database, invoice.id):
-            if dispute.resolved_on is None and start <= dispute.opened_on <= end:
+            if start <= dispute.opened_on <= end and (
+                dispute.resolved_on is None or dispute.resolved_on > end
+            ):
                 in_query += dispute.amount_cents
     return Statement(
         funder_reference=funder.reference,
@@ -183,4 +136,5 @@ def for_funder(database: Database, *, funder_reference: str, start: date, end: d
         opening_cents=opening,
         lines=tuple(lines),
         in_query_cents=in_query,
+        notices=tuple(notices),
     )

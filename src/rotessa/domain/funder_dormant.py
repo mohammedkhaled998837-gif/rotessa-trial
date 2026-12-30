@@ -54,7 +54,9 @@ def funder_dormant(database: Database, *, start: date, end: date) -> FunderDorma
     funders = party_store.list_funders(database)
     issued = {
         reference
-        for reference, _, _, _ in billing_reports.issued_by_funder(database, start=start, end=end)
+        for reference, _, _, _ in billing_reports.issued_by_funder(
+            database, start=start, end=end, issues_only=True
+        )
     }
 
     rows = [

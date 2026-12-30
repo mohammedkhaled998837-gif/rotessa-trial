@@ -329,7 +329,9 @@ def test_a_void_invoice_is_not_money_asked_for(database: Database, issued: str) 
 
     months = money_views.cash_by_month(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert months[0].invoiced_cents == 0
+    assert months[0].invoiced_cents == 2400
+    april = money_views.cash_by_month(database, start=date(2026, 4, 1), end=date(2026, 4, 30))
+    assert april[0].invoiced_cents == -2400
 
 
 def test_the_months_add_up_to_what_the_weeks_add_up_to(database: Database, issued: str) -> None:
@@ -601,7 +603,9 @@ def test_a_void_invoice_is_not_revenue(database: Database, issued: str) -> None:
 
     rows = money_figures.margin_by_month(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert all(row.revenue_cents == 0 for row in rows)
+    assert [row.revenue_cents for row in rows] == [2400]
+    april = money_figures.margin_by_month(database, start=date(2026, 4, 1), end=date(2026, 4, 30))
+    assert [row.revenue_cents for row in april] == [-2400]
 
 
 def test_the_margin_can_be_handed_over_as_a_file(
@@ -624,7 +628,7 @@ def test_the_margin_can_be_handed_over_as_a_file(
 
 
 def test_a_void_invoice_is_not_money_invoiced(database: Database, issued: str) -> None:
-    """A withdrawn claim is not billing: counting it made the week look bigger than it was."""
+    """Both issues are in March. One withdrawal belongs to April."""
     a_visit(database, CLOCK.now(), day_on=MONDAY + timedelta(days=7), minutes=60)
     second = billing.build_invoice(
         database,
@@ -641,4 +645,6 @@ def test_a_void_invoice_is_not_money_invoiced(database: Database, issued: str) -
 
     weeks = cash.cash_flow(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert sum(week.invoiced_cents for week in weeks) == 2_400
+    assert sum(week.invoiced_cents for week in weeks) == 4_800
+    april = cash.cash_flow(database, start=date(2026, 4, 1), end=date(2026, 4, 30))
+    assert sum(week.invoiced_cents for week in april) == -2_400

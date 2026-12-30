@@ -11,7 +11,7 @@ from datetime import date
 from sqlite3 import Row
 
 from rotessa.specs.enums import PaymentMethod
-from rotessa.store import coerce
+from rotessa.store import coerce, ledger
 from rotessa.store.database import Database
 from rotessa.store.records import Payment
 
@@ -54,58 +54,63 @@ def payments_for(database: Database, invoice_id: str) -> list[Payment]:
 
 
 def settled_between(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every invoice issued in a window that has since been paid off.
-
-    One row per invoice with the day the last payment arrived, which is what a
-    days-to-pay measure needs: the invoice's own dates say when the money was
-    asked for, and only the payments say when it came.
-    """
-    return database.query_all(
-        "SELECT i.number AS number, f.reference AS funder, i.issued_on AS issued_on, "
-        "       max(p.received_on) AS paid_on, i.total_cents AS total_cents "
-        "FROM invoices i "
-        "JOIN funders f ON f.id = i.funder_id "
-        "JOIN payments p ON p.invoice_id = i.id "
-        "WHERE i.state = 'paid' AND i.issued_on BETWEEN ? AND ? "
-        "GROUP BY i.id "
-        "ORDER BY f.reference, i.issued_on",
-        (coerce.store_day(start), coerce.store_day(end)),
+    """Settling payments in the window. Later refunds cannot erase a settlement."""
+    return ledger.movements(
+        database,
+        end=end,
+        select="""
+        , daily AS (
+            SELECT invoice_id, number, funder, issued_on, due_on, day_on,
+                   sum(amount) AS change, max(kind = 'payment') AS received
+            FROM movements GROUP BY invoice_id, day_on
+        ), running AS (
+            SELECT *, sum(change) OVER (
+                PARTITION BY invoice_id ORDER BY day_on
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS balance FROM daily
+        )
+        SELECT number, funder, issued_on, due_on, day_on AS paid_on
+        FROM running LEFT JOIN carried USING(invoice_id)
+        WHERE received AND balance = coalesce(reduction, 0) AND day_on >= ?
+        ORDER BY funder, day_on, number
+        """,
+        parameters=(start.isoformat(),),
     )
 
 
 def received_between(database: Database, *, start: date, end: date) -> list[Row]:
-    """Payments received in a window, which is what a cash view adds up."""
-    return database.query_all(
-        "SELECT received_on AS day_on, sum(amount_cents) AS amount FROM payments "
-        "WHERE received_on BETWEEN ? AND ? GROUP BY received_on ORDER BY received_on",
-        (coerce.store_day(start), coerce.store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT day_on, -sum(amount) AS amount FROM movements WHERE kind = 'payment'
+        GROUP BY day_on ORDER BY day_on
+    """,
     )
 
 
 def by_method_between(database: Database, *, start: date, end: date) -> list[Row]:
-    """Payments received in a window, counted and added up by how they were paid."""
-    return database.query_all(
-        "SELECT method AS method, count(*) AS payments, sum(amount_cents) AS amount "
-        "FROM payments WHERE received_on BETWEEN ? AND ? "
-        "GROUP BY method ORDER BY sum(amount_cents) DESC",
-        (coerce.store_day(start), coerce.store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT method, count(*) AS payments, -sum(amount) AS amount FROM movements
+        WHERE kind = 'payment' GROUP BY method ORDER BY amount DESC
+    """,
     )
 
 
 def received_by_funder(database: Database, *, start: date, end: date) -> list[Row]:
-    """Payments received in a window, added up per funder.
-
-    The cash view adds the same rows up by day; this is the same money asked a
-    different way, and it joins the invoice only to find the funder it came from.
-    """
-    return database.query_all(
-        "SELECT f.reference AS funder, count(*) AS payments, sum(p.amount_cents) AS amount "
-        "FROM payments p "
-        "JOIN invoices i ON i.id = p.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE p.received_on BETWEEN ? AND ? "
-        "GROUP BY f.reference ORDER BY sum(p.amount_cents) DESC, f.reference",
-        (coerce.store_day(start), coerce.store_day(end)),
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT funder, count(*) AS payments, -sum(amount) AS amount FROM movements
+        WHERE kind = 'payment' GROUP BY funder ORDER BY amount DESC, funder
+    """,
     )
 
 
@@ -117,14 +122,14 @@ def received_by_funder_month(
     The funder is read through the invoice the payment settled, which is the only place the
     two are joined: a payment names an invoice, not a contract.
     """
-    rows = database.query_all(
-        "SELECT substr(p.received_on, 1, 7) AS month, f.reference AS funder, "
-        "       coalesce(sum(p.amount_cents), 0) AS amount "
-        "FROM payments p JOIN invoices i ON i.id = p.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE p.received_on BETWEEN ? AND ? "
-        "GROUP BY month, f.reference ORDER BY month, amount DESC, f.reference",
-        (coerce.store_day(start), coerce.store_day(end)),
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""
+        SELECT month, funder, -sum(amount) AS amount FROM movements WHERE kind = 'payment'
+        GROUP BY month, funder ORDER BY month, amount DESC, funder
+    """,
     )
     received: list[tuple[date, str, int]] = []
     for row in rows:
@@ -135,56 +140,31 @@ def received_by_funder_month(
     return received
 
 
-def collected_against_issued(database: Database, *, start: date, end: date) -> list[Row]:
-    """What was invoiced in a window per funder, and what has since been paid on it.
-
-    The window is the invoices' own issue dates, and the payments are counted
-    whenever they arrived: a collection rate asks how much of a month's billing has
-    been collected, not how much arrived inside that month.
-    """
-    return database.query_all(
-        "SELECT f.reference AS funder, "
-        "       count(DISTINCT i.id) AS invoices, "
-        "       coalesce(sum(i.total_cents), 0) AS invoiced, "
-        "       coalesce(sum((SELECT sum(p.amount_cents) FROM payments p "
-        "                     WHERE p.invoice_id = i.id)), 0) AS collected "
-        "FROM invoices i JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.state != 'void' AND i.issued_on BETWEEN ? AND ? "
-        "GROUP BY f.reference ORDER BY f.reference",
-        (coerce.store_day(start), coerce.store_day(end)),
+def _collection(database: Database, start: date, end: date, *, by_month: bool) -> list[Row]:
+    group = "month" if by_month else "funder"
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select=f"""
+        SELECT {group}, sum(kind = 'invoice') AS invoices, sum(billed) AS invoiced,
+               sum(CASE WHEN kind = 'payment' THEN -amount ELSE 0 END) AS collected
+        FROM movements WHERE kind IN ('invoice','void','credit','payment')
+        GROUP BY {group} ORDER BY {group}
+    """,
     )
+
+
+def collected_against_issued(database: Database, *, start: date, end: date) -> list[Row]:
+    return _collection(database, start, end, by_month=False)
 
 
 def collected_by_issue_month(database: Database, *, start: date, end: date) -> list[Row]:
-    """Billing and what has been paid against it, grouped by the month of issue."""
-    return database.query_all(
-        "SELECT substr(i.issued_on, 1, 7) AS month, "
-        "       count(DISTINCT i.id) AS invoices, "
-        "       coalesce(sum(i.total_cents), 0) AS invoiced, "
-        "       coalesce(sum((SELECT sum(p.amount_cents) FROM payments p "
-        "                     WHERE p.invoice_id = i.id)), 0) AS collected "
-        "FROM invoices i "
-        "WHERE i.state != 'void' AND i.issued_on BETWEEN ? AND ? "
-        "GROUP BY month ORDER BY month",
-        (coerce.store_day(start), coerce.store_day(end)),
-    )
+    return _collection(database, start, end, by_month=True)
 
 
 def settled_with_due(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every invoice issued in a window that has been paid off, with the day it was due.
-
-    ``settled_between`` answers how long the money took; this answers whether it was
-    early, on time or late against the terms the invoice was issued on.
-    """
-    return database.query_all(
-        "SELECT f.reference AS funder, i.due_on AS due_on, max(p.received_on) AS paid_on "
-        "FROM invoices i "
-        "JOIN funders f ON f.id = i.funder_id "
-        "JOIN payments p ON p.invoice_id = i.id "
-        "WHERE i.state = 'paid' AND i.issued_on BETWEEN ? AND ? AND i.due_on IS NOT NULL "
-        "GROUP BY i.id ORDER BY f.reference, i.issued_on",
-        (coerce.store_day(start), coerce.store_day(end)),
-    )
+    return [row for row in settled_between(database, start=start, end=end) if row["due_on"]]
 
 
 def unreferenced_between(database: Database, *, start: date, end: date) -> list[Row]:
@@ -226,18 +206,14 @@ def repeated_payments(database: Database, *, start: date, end: date) -> list[Row
 
 
 def taken_on_void_invoices(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every payment received in a window against an invoice that was voided.
-
-    A void invoice was withdrawn: the claim never stood. Money taken against one is money the
-    funder paid for something the agency says it never billed, and it has to go back or be
-    re-applied to the invoice that replaced it.
-    """
+    """Flag a receipt on a withdrawn invoice unless it predates the withdrawal."""
     return database.query_all(
         "SELECT p.id AS payment_id, i.number AS invoice, f.reference AS funder, "
         "p.received_on AS received_on, p.amount_cents AS amount, p.method AS method "
         "FROM payments p JOIN invoices i ON i.id = p.invoice_id "
         "JOIN funders f ON f.id = i.funder_id "
         "WHERE p.received_on BETWEEN ? AND ? AND i.state = 'void' "
+        "AND (i.voided_on IS NULL OR p.received_on >= i.voided_on) "
         "ORDER BY p.received_on, i.number",
         (coerce.store_day(start), coerce.store_day(end)),
     )

@@ -180,7 +180,9 @@ def handle_interest_by_funder(ctx: CliContext, args: argparse.Namespace) -> int:
 
 
 def handle_debt_by_funder(ctx: CliContext, args: argparse.Namespace) -> int:
-    rows = money_views_ledger.balances_by_funder(ctx.database, as_of=args.end)
+    rows = money_views_ledger.balances_by_funder(
+        ctx.database, as_of=args.end, funder_reference=args.funder
+    )
     total = sum(row.balance_cents for row in rows)
     ctx.emit(
         [{"funder": row.funder_reference, "balance_cents": row.balance_cents} for row in rows],
@@ -217,7 +219,7 @@ def handle_chases_by_month(ctx: CliContext, args: argparse.Namespace) -> int:
 
 def handle_retention_by_funder(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
-    rows = money_views.retention_by_funder(ctx.database, as_of=as_of)
+    rows = money_views.retention_by_funder(ctx.database, as_of=as_of, funder_reference=args.funder)
     return _emit_funders(ctx, args, rows, "held")
 
 
@@ -288,7 +290,9 @@ def handle_collection_rate_by_month(ctx: CliContext, args: argparse.Namespace) -
 
 
 def handle_retention_by_month(ctx: CliContext, args: argparse.Namespace) -> int:
-    rows = money_views.retention_by_month(ctx.database, start=args.start, end=args.end)
+    rows = money_views.retention_by_month(
+        ctx.database, start=args.start, end=args.end, funder_reference=args.funder
+    )
     return _emit_months(ctx, args, rows, "retained")
 
 
@@ -320,7 +324,7 @@ def handle_margin(ctx: CliContext, args: argparse.Namespace) -> int:
 
 
 def handle_bad_debt(ctx: CliContext, args: argparse.Namespace) -> int:
-    as_of = args.as_of or ctx.clock.today()
+    as_of = args.as_of or args.end
     if args.by_funder:
         rows = money_figures.exposure_by_funder(
             ctx.database, start=args.start, end=args.end, as_of=as_of

@@ -12,6 +12,7 @@ from rotessa.domain.money_reports import OpenDispute
 from rotessa.domain.payments import Allocation
 from rotessa.domain.statement import Statement
 from rotessa.domain.tax_share import tax_after_credits
+from rotessa.store.pricing import Pricing
 from rotessa.store.records import (
     CreditNote,
     Invoice,
@@ -30,6 +31,9 @@ def invoice_payload(
     disputed_cents: int = 0,
     due_cents: int = 0,
     written_off_cents: int = 0,
+    refunded_cents: int = 0,
+    carried_cents: int = 0,
+    terms: Pricing | None = None,
 ) -> dict[str, Any]:
     return {
         "id": invoice.id,
@@ -38,6 +42,8 @@ def invoice_payload(
         "period_start": invoice.period_start.isoformat(),
         "period_end": invoice.period_end.isoformat(),
         "state": str(invoice.state),
+        "voided_on": invoice.voided_on.isoformat() if invoice.voided_on else None,
+        "void_notice": invoice.void_notice,
         "issued_on": invoice.issued_on.isoformat() if invoice.issued_on else None,
         "due_on": invoice.due_on.isoformat() if invoice.due_on else None,
         "minutes_billed": invoice.minutes_billed,
@@ -48,6 +54,11 @@ def invoice_payload(
         "retained_cents": invoice.retained_cents,
         "disputed_cents": disputed_cents,
         "written_off_cents": written_off_cents,
+        "refunded_cents": refunded_cents,
+        "carried_cents": carried_cents,
+        "pricing": terms.payload() if terms is not None else None,
+        "pricing_notice": "" if terms else "original pricing terms not recorded",
+        "net_paid_cents": sum(p.amount_cents for p in payments) - refunded_cents,
         "due_cents": due_cents,
         "net_tax_cents": tax_after_credits(
             basis_cents=invoice.subtotal_cents + invoice.tax_cents,
@@ -85,12 +96,25 @@ def invoice_text(
     *,
     disputed_cents: int = 0,
     due_cents: int = 0,
+    written_off_cents: int = 0,
+    refunded_cents: int = 0,
+    carried_cents: int = 0,
+    terms: Pricing | None = None,
 ) -> str:
     out = [f"{agency_name}  {invoice.number}  [{invoice.state}]"] if agency_name else []
     out.append(
         f"{invoice.number}  [{invoice.state}]  "
         f"{invoice.period_start.isoformat()} to {invoice.period_end.isoformat()}"
     )
+    if terms is None:
+        out.append("  original pricing terms not recorded")
+    else:
+        if terms.replaces_number:
+            out.append(f"  replaces {terms.replaces_number}")
+        if terms.tax_reason:
+            out.append(f"  manual tax {terms.tax[0][1]} bp, reason: {terms.tax_reason}")
+    if invoice.void_notice:
+        out.append(f"  {invoice.void_notice}")
     if invoice.issued_on and invoice.due_on:
         out.append(f"  issued {invoice.issued_on.isoformat()}, due {invoice.due_on.isoformat()}")
     for line in lines:
@@ -112,6 +136,13 @@ def invoice_text(
     paid = sum(payment.amount_cents for payment in payments)
     if paid:
         out.append(f"  {'paid':>28} {money(paid):>12}")
+    if refunded_cents:
+        out.append(f"  {'refunded':>28} {money(-refunded_cents):>12}")
+        out.append(f"  {'net paid':>28} {money(paid - refunded_cents):>12}")
+    if carried_cents:
+        out.append(f"  {'from previous invoice':>28} {money(-carried_cents):>12}")
+    if written_off_cents:
+        out.append(f"  {'written off':>28} {money(-written_off_cents):>12}")
     if due_cents:
         # What the funder still owes, the same figure `invoice list` prints, so the two commands
         # cannot say different things about the same invoice.
@@ -212,6 +243,9 @@ def statement_payload(account: Statement) -> dict[str, Any]:
         "opening_cents": account.opening_cents,
         "invoiced_cents": account.invoiced_cents,
         "credited_cents": account.credited_cents,
+        "voided_cents": account.voided_cents,
+        "written_off_cents": account.written_off_cents,
+        "notices": list(account.notices),
         "paid_cents": account.paid_cents,
         "refunded_cents": account.refunded_cents,
         "in_query_cents": account.in_query_cents,
@@ -236,7 +270,9 @@ def statement_text(account: Statement) -> str:
         f"{account.period_start.isoformat()}..{account.period_end.isoformat()}\n"
         f"opening {money(account.opening_cents)}  "
         f"invoiced {money(account.invoiced_cents)}  "
+        f"voided {money(account.voided_cents)}  "
         f"credited {money(account.credited_cents)}  "
+        f"written off {money(account.written_off_cents)}  "
         f"paid {money(account.paid_cents)}  "
         f"refunded {money(account.refunded_cents)}  "
         f"in query {money(account.in_query_cents)}  "
@@ -257,7 +293,7 @@ def statement_text(account: Statement) -> str:
         ]
         or [["-", "no movements in that period", "", "", "", money(account.closing_cents)]],
     )
-    return f"{header}\n{body}"
+    return "\n".join((header, *account.notices, body))
 
 
 def reminders_text(rows: Sequence[InvoiceReminder]) -> str:
@@ -296,6 +332,8 @@ def statement_csv(account: Statement) -> str:
             decimal_cents(account.opening_cents),
         ]
     )
+    for notice in account.notices:
+        writer.writerow(["", "notice", "", notice, "", ""])
     for line in account.lines:
         writer.writerow(
             [

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 
-from rotessa.errors import NotFoundError
+from rotessa.errors import InputError, NotFoundError
 from rotessa.specs.enums import ClientStatus, FunderStatus
-from rotessa.store import coerce
+from rotessa.store import coerce, pricing
 from rotessa.store.database import Database
 from rotessa.store.records import Client, Funder
 from rotessa.store.rows import RowLike
@@ -32,7 +33,6 @@ _CLIENT_COLUMNS = (
 _FUNDER_UPDATABLE = frozenset(
     {
         "name",
-        "hourly_rate_cents",
         "funded_minutes_per_week",
         "payment_terms_days",
         "status",
@@ -109,12 +109,15 @@ def find_funder(database: Database, reference: str) -> Funder | None:
     return None if row is None else funder_to_record(row)
 
 
-def list_funders(database: Database, *, limit: int | None = None) -> list[Funder]:
+def list_funders(
+    database: Database, *, limit: int | None = None, as_of: date | None = None
+) -> list[Funder]:
     rows = database.query_all(
         f"SELECT {_FUNDER_COLUMNS} FROM funders ORDER BY reference{limit_clause(limit)}",
         limit_parameters(limit),
     )
-    return [funder_to_record(row) for row in rows]
+    found = [funder_to_record(row) for row in rows]
+    return found if as_of is None else [pricing.funder_on(database, f, as_of) for f in found]
 
 
 def client_to_record(row: RowLike) -> Client:
@@ -214,6 +217,14 @@ def update_client(database: Database, client_id: str, changes: Mapping[str, obje
 
 def update_funder(database: Database, funder_id: str, changes: Mapping[str, object]) -> None:
     columns = checked_columns(changes, _FUNDER_UPDATABLE)
+    if {"funded_minutes_per_week", "retained_bp"}.intersection(columns) and database.query_one(
+        """SELECT 1 FROM funder_pricing_changes WHERE funder_id = ?
+           UNION ALL SELECT 1 FROM invoices WHERE funder_id = ?
+           UNION ALL SELECT 1 FROM visits v JOIN clients c ON v.client_id = c.id
+           WHERE c.funder_id = ? AND v.state = 'completed' LIMIT 1""",
+        (funder_id, funder_id, funder_id),
+    ):
+        raise InputError("change agreed terms with a dated retention or cap")
     values = [changes[column] for column in columns]
     database.execute(
         f"UPDATE funders SET {assign_clause(columns)} WHERE id = ?", (*values, funder_id)

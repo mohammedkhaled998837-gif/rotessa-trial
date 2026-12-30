@@ -128,7 +128,7 @@ def test_a_void_invoice_bills_nothing(database: Database, seeded: None) -> None:
 
     report = client_billing.client_billing(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
-    assert report.clients == ()
+    assert [(r.client_reference, r.amount_cents) for r in report.clients] == [("CLI-0001", 24_000)]
 
 
 def test_the_largest_billing_reads_first(database: Database, seeded: None) -> None:

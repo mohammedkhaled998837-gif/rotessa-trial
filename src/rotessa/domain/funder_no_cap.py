@@ -10,7 +10,9 @@ A funder counts when it is active and carries no funded minutes per week.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
+from rotessa.clock import SystemClock
 from rotessa.specs.enums import FunderStatus
 from rotessa.store import parties as funder_store
 from rotessa.store.database import Database
@@ -36,10 +38,10 @@ class FunderNoCap:
         return len(self.rows)
 
 
-def funder_no_cap(database: Database) -> FunderNoCap:
+def funder_no_cap(database: Database, *, as_of: date | None = None) -> FunderNoCap:
     """Which active funders carry no funded minutes per week."""
     rows: list[FunderWithoutCap] = []
-    for funder in funder_store.list_funders(database):
+    for funder in funder_store.list_funders(database, as_of=as_of or SystemClock().today()):
         if funder.status is not FunderStatus.ACTIVE or funder.funded_minutes_per_week is not None:
             continue
         rows.append(

@@ -14,7 +14,7 @@ from sqlite3 import Row
 
 from rotessa.errors import NotFoundError
 from rotessa.specs.enums import InvoiceState
-from rotessa.store import coerce
+from rotessa.store import coerce, ledger
 from rotessa.store.database import Database
 from rotessa.store.records import Invoice, InvoiceLine
 from rotessa.store.rows import RowLike
@@ -29,12 +29,14 @@ from rotessa.store.sql import (
     records,
 )
 
-_INVOICE_UPDATABLE = frozenset({"state", "issued_on", "due_on", "credited_cents", "updated_at"})
+_INVOICE_UPDATABLE = frozenset(
+    {"state", "issued_on", "due_on", "voided_on", "credited_cents", "updated_at"}
+)
 
 _INVOICE_COLUMNS = (
     "id, number, funder_id, period_start, period_end, state, issued_on, due_on, "
     "minutes_billed, subtotal_cents, tax_cents, total_cents, credited_cents, "
-    "retained_cents, created_at, updated_at"
+    "retained_cents, created_at, updated_at, voided_on"
 )
 
 #: The invoice columns, for the report module that reads the same table.
@@ -58,6 +60,7 @@ def to_record(row: RowLike) -> Invoice:
             column="invoices.issued_on",
         ),
         due_on=coerce.maybe_day(coerce.opt_str(row, "due_on"), column="invoices.due_on"),
+        voided_on=coerce.maybe_day(coerce.opt_str(row, "voided_on"), column="invoices.voided_on"),
         minutes_billed=int(str(row["minutes_billed"])),
         subtotal_cents=int(str(row["subtotal_cents"])),
         tax_cents=int(str(row["tax_cents"])),
@@ -106,6 +109,7 @@ def insert_invoice(database: Database, invoice: Invoice) -> None:
             invoice.retained_cents,
             coerce.store_instant(invoice.created_at),
             coerce.store_instant(invoice.updated_at),
+            coerce.store_day(invoice.voided_on),
         ),
     )
 
@@ -259,7 +263,7 @@ def open_disputed(database: Database, invoice_id: str) -> int:
     )
 
 
-def outstanding(database: Database, invoice_id: str) -> int:
+def outstanding(database: Database, invoice_id: str, *, carried: int | None = None) -> int:
     row = database.query_one(
         f"SELECT i.state AS state, {DUE_EXPRESSION} AS due FROM invoices i "
         f"LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id "
@@ -274,21 +278,36 @@ def outstanding(database: Database, invoice_id: str) -> int:
     # anything however the columns add up. This is the one place that decides it.
     if str(row["state"]) not in OWING_STATES:
         return 0
-    return int(str(row["due"]))
+    if carried is None:
+        carried = ledger.carried_reductions(database, invoice_id).get(invoice_id, 0)
+    return max(0, int(row["due"]) - carried)
 
 
-def total_outstanding(database: Database) -> int:
-    """What every invoice that can still owe money adds up to, in cents."""
-    placeholders = ", ".join("?" * len(OWING_STATES))
-    return database.scalar_int(
-        f"SELECT coalesce(sum({DUE_EXPRESSION}), 0) FROM invoices i "
+def _owing_rows(database: Database, *, funder_id: str | None = None) -> list[Row]:
+    clauses = [f"i.state IN ({', '.join('?' * len(OWING_STATES))})", f"{DUE_EXPRESSION} > 0"]
+    parameters: list[object] = list(OWING_STATES)
+    if funder_id is not None:
+        clauses.append("i.funder_id = ?")
+        parameters.append(funder_id)
+    return database.query_all(
+        f"SELECT i.id, i.number AS number, f.reference AS funder, i.due_on AS due_on, "
+        f"       {DUE_EXPRESSION} AS due "
+        "FROM invoices i "
+        "JOIN funders f ON f.id = i.funder_id "
         f"LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id "
         f"LEFT JOIN {DISPUTED_SUBQUERY} d ON d.invoice_id = i.id "
         f"LEFT JOIN {WRITTEN_OFF_SUBQUERY} w ON w.invoice_id = i.id "
         f"LEFT JOIN {REFUNDED_SUBQUERY} r ON r.invoice_id = i.id "
-        f"WHERE i.state IN ({placeholders})",
-        OWING_STATES,
+        f"WHERE {' AND '.join(clauses)} "
+        "ORDER BY i.due_on, i.number",
+        tuple(parameters),
     )
+
+
+def total_outstanding(database: Database) -> int:
+    """What every invoice that can still owe money adds up to, in cents."""
+    carried = ledger.carried_reductions(database)
+    return sum(max(0, row["due"] - carried.get(row["id"], 0)) for row in _owing_rows(database))
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,28 +321,10 @@ class OutstandingInvoice:
 
 
 def ageing(database: Database, *, as_of: date) -> list[OutstandingInvoice]:
-    rows = database.query_all(
-        f"SELECT i.number AS number, f.reference AS funder, i.due_on AS due_on, "
-        f"       {DUE_EXPRESSION} AS due "
-        "FROM invoices i "
-        "JOIN funders f ON f.id = i.funder_id "
-        f"LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id "
-        f"LEFT JOIN {DISPUTED_SUBQUERY} d ON d.invoice_id = i.id "
-        f"LEFT JOIN {WRITTEN_OFF_SUBQUERY} w ON w.invoice_id = i.id "
-        f"LEFT JOIN {REFUNDED_SUBQUERY} r ON r.invoice_id = i.id "
-        f"WHERE i.state IN ({', '.join('?' * len(OWING_STATES))}) AND i.due_on <= ? "
-        f"  AND {DUE_EXPRESSION} > 0 "
-        "ORDER BY i.due_on",
-        (*OWING_STATES, as_of.isoformat()),
-    )
+    """Positive debt at close of day, excluding only holds still open then."""
     return [
-        OutstandingInvoice(
-            number=str(row["number"]),
-            funder_reference=str(row["funder"]),
-            due_on=coerce.day(str(row["due_on"]), column="invoices.due_on"),
-            due_cents=int(str(row["due"])),
-        )
-        for row in rows
+        OutstandingInvoice(number, funder, due_on, amount)
+        for number, funder, due_on, amount in ledger.aged_balances(database, as_of=as_of)
     ]
 
 
@@ -334,71 +335,50 @@ def owed_invoices(database: Database, *, funder_id: str | None = None) -> list[O
     a due date, and a payment applied by due date must see an invoice that is not
     late yet, or a funder paying early is told there is nothing to pay.
     """
-    clauses = [f"i.state IN ({', '.join('?' * len(OWING_STATES))})", f"{DUE_EXPRESSION} > 0"]
-    parameters: list[object] = list(OWING_STATES)
-    if funder_id is not None:
-        clauses.append("i.funder_id = ?")
-        parameters.append(funder_id)
-    rows = database.query_all(
-        f"SELECT i.number AS number, f.reference AS funder, i.due_on AS due_on, "
-        f"       {DUE_EXPRESSION} AS due "
-        "FROM invoices i "
-        "JOIN funders f ON f.id = i.funder_id "
-        f"LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id "
-        f"LEFT JOIN {DISPUTED_SUBQUERY} d ON d.invoice_id = i.id "
-        f"LEFT JOIN {WRITTEN_OFF_SUBQUERY} w ON w.invoice_id = i.id "
-        f"LEFT JOIN {REFUNDED_SUBQUERY} r ON r.invoice_id = i.id "
-        f"WHERE {' AND '.join(clauses)} "
-        "ORDER BY i.due_on, i.number",
-        tuple(parameters),
-    )
+    rows = _owing_rows(database, funder_id=funder_id)
+    carried = ledger.carried_reductions(database)
     return [
         OutstandingInvoice(
             number=str(row["number"]),
             funder_reference=str(row["funder"]),
             due_on=coerce.day(str(row["due_on"]), column="invoices.due_on"),
-            due_cents=int(str(row["due"])),
+            due_cents=balance,
         )
         for row in rows
+        if (balance := int(row["due"]) - carried.get(row["id"], 0)) > 0
     ]
 
 
-def billed_by_funder(database: Database, *, start: date, end: date) -> list[tuple[str, int]]:
-    """What each funder was billed for the invoices issued in a window, biggest first.
-
-    The window is the invoices' own issue dates, so the figure is what a period asked
-    for rather than what a period's care came to. Void invoices are left out: they were
-    never asked for.
-    """
-    rows = database.query_all(
-        "SELECT f.reference AS funder, SUM(i.total_cents) AS billed "
-        "FROM invoices i JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.state != ? AND i.issued_on IS NOT NULL "
-        "  AND i.issued_on >= ? AND i.issued_on <= ? "
-        "GROUP BY f.reference ORDER BY billed DESC, f.reference",
-        (str(InvoiceState.VOID), start.isoformat(), end.isoformat()),
+def billed_by_funder(
+    database: Database, *, start: date, end: date, before_credits: bool = False
+) -> list[tuple[str, int]]:
+    """Signed billing in the window. Credit ratios need the pre-credit denominator."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""SELECT funder, sum(billed) AS total FROM movements
+        WHERE direction != 0 OR (kind = 'credit' AND NOT ?)
+        GROUP BY funder ORDER BY total DESC, funder""",
+        parameters=(before_credits,),
     )
-    return [(str(row["funder"]), int(str(row["billed"]))) for row in rows]
+    return [(str(row["funder"]), int(row["total"])) for row in rows]
 
 
 def billed_by_funder_month(
-    database: Database, *, start: date, end: date
+    database: Database, *, start: date, end: date, before_credits: bool = False
 ) -> list[tuple[str, str, int]]:
-    """The same figure a month at a time, as (month, funder, billed).
-
-    A month is the bucket a board reads, so the same sum is offered in it: the question
-    of whether one contract has grown to carry the agency is asked month by month.
-    """
-    rows = database.query_all(
-        "SELECT substr(i.issued_on, 1, 7) AS month, f.reference AS funder, "
-        "       SUM(i.total_cents) AS billed "
-        "FROM invoices i JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.state != ? AND i.issued_on IS NOT NULL "
-        "  AND i.issued_on >= ? AND i.issued_on <= ? "
-        "GROUP BY month, f.reference ORDER BY month, billed DESC, f.reference",
-        (str(InvoiceState.VOID), start.isoformat(), end.isoformat()),
+    """The same figure a month at a time, as (month, funder, billed)."""
+    rows = ledger.movements(
+        database,
+        start=start,
+        end=end,
+        select="""SELECT month, funder, sum(billed) AS total FROM movements
+        WHERE direction != 0 OR (kind = 'credit' AND NOT ?)
+        GROUP BY month, funder ORDER BY month, total DESC, funder""",
+        parameters=(before_credits,),
     )
-    return [(str(row["month"]), str(row["funder"]), int(str(row["billed"]))) for row in rows]
+    return [(str(row["month"]), str(row["funder"]), int(row["total"])) for row in rows]
 
 
 def duplicated_periods(database: Database) -> list[Row]:

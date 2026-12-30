@@ -120,6 +120,10 @@ def test_a_voided_invoice_nets_to_zero_on_the_statement(
     payments.void_invoice(database, CLOCK, number=invoice_number, actor="billing", reason="wrong")
     found = account(database)
 
+    assert [line.kind for line in found.lines] == ["invoice"]
+    assert found.closing_cents == 2400
+    found = account(database, end=date(2026, 4, 30))
+    assert found.lines[-1].on == date(2026, 4, 20)
     # The claim and its reversal both sit in the account: a withdrawn invoice is
     # something that happened, and a statement that forgets it cannot be audited.
     assert [line.kind for line in found.lines] == ["invoice", "void"]

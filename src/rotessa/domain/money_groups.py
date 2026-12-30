@@ -159,15 +159,10 @@ class MonthDays:
     slowest_days: int
 
 
-def dso_by_month(database: Database, *, start: date, end: date) -> list[MonthDays]:
-    """Days to pay by the month the invoice was issued, which shows a slide early.
-
-    The per-funder figure says who pays slowly. This says whether paying slowly is
-    getting worse, which is the question a board asks when a funder's terms have not
-    changed and the money is still arriving later. Only settled invoices count, and
-    they are grouped by the month they were issued in, so a month that has barely
-    been paid yet is not read as a month that paid badly.
-    """
+def dso_by_month(
+    database: Database, *, start: date, end: date, funder_reference: str | None = None
+) -> list[MonthDays]:
+    """Time to pay, grouped by the month of settlement."""
     if end < start:
         raise InputError(
             "the window ends before it starts",
@@ -175,9 +170,11 @@ def dso_by_month(database: Database, *, start: date, end: date) -> list[MonthDay
         )
     months: dict[date, list[int]] = {}
     for row in payment_store.settled_between(database, start=start, end=end):
+        if funder_reference and row["funder"] != funder_reference.strip().upper():
+            continue
         issued = date.fromisoformat(str(row["issued_on"]))
         paid = date.fromisoformat(str(row["paid_on"]))
-        entry = months.setdefault(issued.replace(day=1), [0, 0, 0])
+        entry = months.setdefault(paid.replace(day=1), [0, 0, 0])
         days = max(0, (paid - issued).days)
         entry[0] += 1
         entry[1] += days

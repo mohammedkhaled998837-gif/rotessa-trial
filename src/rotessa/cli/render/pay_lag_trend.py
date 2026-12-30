@@ -17,7 +17,7 @@ def pay_lag_trend_text(report: PayLagTrend) -> str:
     body = listing(
         report.months,
         "No pay was run in the window.",
-        ["Month", "Periods", "Paid", "Average wait", "Longest wait", "Still owed"],
+        ["Month", "Periods", "Paid", "Average wait", "Longest wait", "Change in unpaid pay"],
         lambda month: [
             month.month_start.isoformat()[:7],
             str(month.lines),
@@ -29,7 +29,7 @@ def pay_lag_trend_text(report: PayLagTrend) -> str:
     )
     return (
         f"{body}\n  the longest wait was {report.longest_wait} days, "
-        f"{money(report.unpaid_cents)} is still owed"
+        f"change in unpaid pay {money(report.unpaid_cents)}"
     )
 
 

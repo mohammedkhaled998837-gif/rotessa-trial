@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.clock import SystemClock
 from rotessa.domain.base import Clock, InputError, RuleError, journal, new_id
 from rotessa.domain.pauses import covering as pause_covering
 from rotessa.domain.tasks import normalise_task
@@ -28,6 +29,7 @@ from rotessa.specs.enums import ClientStatus, PlanState, VisitState
 from rotessa.store import notices as notice_store
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
+from rotessa.store import pricing
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 from rotessa.store.records import Visit
@@ -201,7 +203,9 @@ def planned_minutes(database: Database, *, client_reference: str) -> int:
     return plan_store.planned_minutes_per_week(database, plan.id)
 
 
-def unfunded_minutes(database: Database, *, client_reference: str) -> int:
+def unfunded_minutes(
+    database: Database, *, client_reference: str, as_of: date | None = None
+) -> int:
     """Planned minutes the funder has not agreed to pay for.
 
     A funder contract caps funded minutes per week. Anything the plan asks for
@@ -212,6 +216,7 @@ def unfunded_minutes(database: Database, *, client_reference: str) -> int:
     if client is None:
         raise InputError("no client with that reference", context={"reference": client_reference})
     funder = party_store.get_funder(database, client.funder_id)
+    funder = pricing.funder_on(database, funder, as_of or SystemClock().today())
     planned = planned_minutes(database, client_reference=client_reference)
     if funder.funded_minutes_per_week is None:
         return 0

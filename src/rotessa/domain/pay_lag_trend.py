@@ -11,14 +11,12 @@ payment date has no wait to measure and is counted as still owed instead.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
-from rotessa.store.records import PayLine
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,22 +78,24 @@ def pay_lag_trend(database: Database, *, start: date, end: date) -> PayLagTrend:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    lines: Sequence[PayLine] = pay_line_store.pay_lines_in(database, start=start, end=end)
+    lines = pay_line_store.pay_movements(database, start=start, end=end, include_payments=True)
 
     months: list[PayLagMonth] = []
     for month in _span(start, end):
-        in_month = [line for line in lines if _month_start(line.period_end) == month]
-        paid = [line for line in in_month if line.paid_on is not None]
-        waits = [(line.paid_on - line.period_end).days for line in paid if line.paid_on]
+        in_month = [line for line in lines if _month_start(line.day_on) == month]
+        paid = [line for line in in_month if line.kind == "payment"]
+        waits = [(line.day_on - line.period_end).days for line in paid]
+        runs = sum(line.kind == "run" for line in in_month)
+        voids = sum(line.kind == "void" for line in in_month)
         months.append(
             PayLagMonth(
                 month_start=month,
-                lines=len(in_month),
+                lines=runs,
                 paid=len(paid),
                 wait_days=sum(waits),
                 longest_wait=max(waits, default=0),
-                unpaid=len(in_month) - len(paid),
-                unpaid_cents=sum(line.amount_cents for line in in_month if line.paid_on is None),
+                unpaid=runs - voids - len(paid),
+                unpaid_cents=sum(line.amount_cents for line in in_month),
             )
         )
     return PayLagTrend(months=tuple(months))

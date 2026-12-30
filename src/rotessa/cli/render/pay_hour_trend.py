@@ -9,7 +9,8 @@ from rotessa.domain.pay_hour_trend import PayHourTrend
 
 def _hours(minutes: int) -> str:
     """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
+    sign = "-" if minutes < 0 else ""
+    return f"{sign}{abs(minutes) // 60}.{abs(minutes) % 60:02d}"
 
 
 def pay_hour_trend_text(report: PayHourTrend) -> str:
@@ -17,7 +18,7 @@ def pay_hour_trend_text(report: PayHourTrend) -> str:
     body = listing(
         report.months,
         "No pay was run in the window.",
-        ["Month", "Hours", "Paid hours", "Pay", "An hour", "Not yet paid"],
+        ["Month", "Hours", "Paid hours", "Pay", "An hour", "Change in unpaid pay"],
         lambda month: [
             month.month_start.isoformat()[:7],
             _hours(month.minutes),
@@ -27,7 +28,8 @@ def pay_hour_trend_text(report: PayHourTrend) -> str:
             money(month.unpaid_cents),
         ],
     )
-    return f"{body}\n  {money(report.paid_cents)} paid, {money(report.unpaid_cents)} still owed"
+    change = money(report.unpaid_cents)
+    return f"{body}\n  {money(report.paid_cents)} paid, change in unpaid pay {change}"
 
 
 def pay_hour_trend_csv(report: PayHourTrend) -> str:

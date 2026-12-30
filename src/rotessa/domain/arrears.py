@@ -8,6 +8,7 @@ refusal and the report cannot disagree about what is late.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from rotessa.clock import Clock
@@ -15,6 +16,7 @@ from rotessa.domain.journal import journal
 from rotessa.errors import InputError, RuleError
 from rotessa.store import billing as billing_store
 from rotessa.store import parties as party_store
+from rotessa.store import pricing
 from rotessa.store.database import Database
 from rotessa.store.records import Funder
 
@@ -54,7 +56,13 @@ def refuse_when_at_limit(database: Database, funder: Funder, *, as_of: date) -> 
 
 
 def set_retention(
-    database: Database, clock: Clock, *, funder_reference: str, retained_bp: int, actor: str
+    database: Database,
+    clock: Clock,
+    *,
+    funder_reference: str,
+    retained_bp: int,
+    actor: str,
+    effective_from: date | None = None,
 ) -> Funder:
     """Agree the share of each invoice this funder keeps back until the period ends."""
     if not 0 <= retained_bp <= 10_000:
@@ -63,21 +71,64 @@ def set_retention(
             hint="pass 0 to retain nothing",
             context={"field": "percent", "value": str(retained_bp)},
         )
-    funder = party_store.find_funder(database, funder_reference)
+    return _agree(
+        database,
+        clock,
+        funder_reference,
+        "retention",
+        retained_bp,
+        effective_from or clock.today(),
+        actor,
+    )
+
+
+def set_cap(
+    database: Database,
+    clock: Clock,
+    *,
+    funder_reference: str,
+    funded_minutes: int | None,
+    actor: str,
+    effective_from: date,
+) -> Funder:
+    """Agree a weekly limit, including an explicit return to unlimited funding."""
+    if funded_minutes is not None and funded_minutes < 0:
+        raise InputError("funded minutes cannot be negative")
+    return _agree(database, clock, funder_reference, "cap", funded_minutes, effective_from, actor)
+
+
+def _agree(
+    database: Database,
+    clock: Clock,
+    reference: str,
+    term: str,
+    value: int | None,
+    effective_from: date,
+    actor: str,
+) -> Funder:
+    funder = party_store.find_funder(database, reference)
     if funder is None:
-        raise InputError("no funder with that reference", context={"reference": funder_reference})
+        raise InputError("no funder with that reference", context={"reference": reference})
     with database.transaction():
-        party_store.update_funder(database, funder.id, {"retained_bp": retained_bp})
+        pricing.agree(database, funder.id, term, effective_from, value)
         journal(
             database,
             clock,
             actor,
-            action="funder.retention",
+            action=f"funder.{term}",
             entity="funder",
             entity_id=funder.id,
-            detail={"funder": funder.reference, "retained_bp": retained_bp},
+            detail={
+                "funder": funder.reference,
+                "effective_from": effective_from.isoformat(),
+                "retained_bp" if term == "retention" else "funded_minutes": value,
+            },
         )
-    return party_store.get_funder(database, funder.id)
+    if term == "cap":
+        return replace(funder, funded_minutes_per_week=value)
+    if value is None:
+        raise InputError("retention needs a percentage")
+    return replace(funder, retained_bp=value)
 
 
 def set_arrears_limit(

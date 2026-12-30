@@ -106,7 +106,7 @@ def cap_headroom(database: Database, *, as_of: date) -> CapHeadroom:
             planned_minutes_per_week=minutes.get(funder.id, 0),
             clients=clients.get(funder.id, 0),
         )
-        for funder in party_store.list_funders(database)
+        for funder in party_store.list_funders(database, as_of=as_of)
     ]
     return CapHeadroom(as_of=as_of, rows=tuple(sorted(rows, key=_over_first)))
 

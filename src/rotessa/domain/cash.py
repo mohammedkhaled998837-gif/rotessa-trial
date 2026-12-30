@@ -90,7 +90,7 @@ def cash_flow(database: Database, *, start: date, end: date) -> list[CashWeek]:
 def due_in_window(
     database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[OutstandingInvoice]:
-    """The invoices that fall due in a window and still owe something.
+    """The invoices due in a window that still owe money at its close.
 
     Both views of the forecast read this: the weekly one adds the rows into weeks,
     the per-funder one adds them into funders. One filter, so the two cannot
@@ -99,7 +99,7 @@ def due_in_window(
     wanted = funder_reference.strip().upper() if funder_reference else None
     return [
         invoice
-        for invoice in billing_store.owed_invoices(database)
+        for invoice in billing_store.ageing(database, as_of=end)
         if (wanted is None or invoice.funder_reference == wanted) and start <= invoice.due_on <= end
     ]
 

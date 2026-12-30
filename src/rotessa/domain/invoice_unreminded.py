@@ -15,7 +15,6 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
-from rotessa.store import parties as party_store
 from rotessa.store import reminders as reminder_store
 from rotessa.store.database import Database
 
@@ -54,21 +53,22 @@ def invoice_unreminded(database: Database, *, start: date, end: date) -> Invoice
             context={"field": "to", "value": end.isoformat()},
         )
     rows: list[UnchasedInvoice] = []
-    for invoice in billing_store.list_invoices(database):
-        if invoice.due_on is None or not start <= invoice.due_on <= end:
+    for invoice in billing_store.ageing(database, as_of=end):
+        if not start <= invoice.due_on <= end:
             continue
-        due = billing_store.outstanding(database, invoice.id)
-        if due <= 0:
-            continue
-        if reminder_store.last_sent_on(database, invoice.id) is not None:
+        record = billing_store.find_invoice(database, invoice.number)
+        if (
+            record is None
+            or reminder_store.last_sent_on(database, record.id, as_of=end) is not None
+        ):
             continue
         rows.append(
             UnchasedInvoice(
                 number=invoice.number,
-                funder_reference=party_store.get_funder(database, invoice.funder_id).reference,
+                funder_reference=invoice.funder_reference,
                 due_on=invoice.due_on,
                 days_late=(end - invoice.due_on).days,
-                due_cents=due,
+                due_cents=invoice.due_cents,
             )
         )
     rows.sort(key=lambda row: (row.due_on, row.number))

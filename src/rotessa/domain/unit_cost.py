@@ -84,8 +84,8 @@ def _minutes_delivered(database: Database, *, start: date, end: date) -> dict[da
 def _pay(database: Database, *, start: date, end: date) -> dict[date, int]:
     """What the pay runs cost, by the month of the period they cover."""
     cost: dict[date, int] = {}
-    for line in pay_line_store.pay_lines_in(database, start=start, end=end):
-        month = _month_start(line.period_start)
+    for line in pay_line_store.pay_movements(database, start=start, end=end):
+        month = _month_start(line.day_on)
         cost[month] = cost.get(month, 0) + line.amount_cents
     return cost
 
