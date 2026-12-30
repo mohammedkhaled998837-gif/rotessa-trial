@@ -33,9 +33,14 @@ def test_every_documented_setting_is_used_somewhere() -> None:
     import pathlib
 
     source = pathlib.Path("src/rotessa")
-    text = "\n".join(path.read_text() for path in source.rglob("*.py"))
-    # the defaults themselves are not a use of a setting
-    text = text.split("DEFAULT_SETTINGS", 1)[1].split("}", 1)[1]
+    text = ""
+    for path in sorted(source.rglob("*.py")):
+        module = path.read_text(encoding="utf-8")
+        if path == source / "store" / "settings.py":
+            # the defaults themselves are not a use of a setting
+            before, rest = module.split("DEFAULT_SETTINGS", 1)
+            module = before + rest.split("}", 1)[1]
+        text += module + "\n"
     unused = [key for key in settings_store.DEFAULT_SETTINGS if f'"{key}"' not in text]
     assert unused == []
 
