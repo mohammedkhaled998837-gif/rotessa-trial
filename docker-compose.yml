@@ -1,0 +1,25 @@
+# A local deployment of the same image CI builds: one database file on a
+# volume, and the health endpoint wired to Docker's own check so a broken
+# database shows up as an unhealthy container rather than as silence.
+services:
+  rotessa:
+    build: .
+    image: rotessa:local
+    command: ["serve", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      ROTESSA_DB: /data/rotessa.db
+      ROTESSA_ACTOR: compose
+    volumes:
+      - rotessa-data:/data
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  rotessa-data:

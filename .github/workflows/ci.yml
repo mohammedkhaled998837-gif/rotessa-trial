@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  quality:
+    name: lint, types and duplication
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lockfile
+        run: uv sync --locked --extra dev
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format check
+        run: uv run ruff format --check .
+      - name: Type check
+        run: uv run mypy
+      - name: Security rules
+        # The same rule set as any security scanner, run by the linter that is
+        # already installed. One class is skipped and the reason is beside the
+        # skip in pyproject.toml: every value is a bound parameter, and the
+        # interpolated fragments are column names and clause shapes from the
+        # allowlists in rotessa.store.sql, which tests/test_database.py proves are
+        # refused rather than interpolated.
+        run: uv run ruff check --select S src
+      - name: Pylint errors
+        run: uv run pylint --errors-only src/rotessa
+      - name: Dead code
+        run: uv run vulture
+      - name: Editor formatting contract
+        # .editorconfig covers the files ruff does not read: the docs, the
+        # workflows, the CSVs. tools/editorconfig_check.py enforces it.
+        run: python tools/editorconfig_check.py
+      - name: Spelling
+        run: uv run codespell src tests docs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+      - name: A day of work on an empty database
+        # The README's quick start, run exactly as written, with every figure it prints compared
+        # against a figure worked out in the script. A command that stops working is a red build.
+        run: uv run python scripts/workday.py --quiet
+      - name: Every filter by reference, by id, and by a name nobody has
+        # A report handed a client it does not know must refuse, not quietly return every client.
+        run: uv run python scripts/customer_filter_check.py --quiet
+      - name: Every report against more rows than a page
+        # A thousand of everything, then the reports are asked questions SQL already answered, so
+        # a total taken from a page shows up as a wrong number rather than a plausible one.
+        run: uv run python scripts/scale_check.py --quiet
+      - name: Duplication measure (informational)
+        # The ceilings below are deliberately below what this code can reach
+        # without breaking its abstractions, so this step reports rather than
+        # blocks: it prints every number the script computes and the build stays
+        # green. The same numbers are written into the CHANGELOG for the release,
+        # and the ceilings are not raised to make the build look better.
+        continue-on-error: true
+        run: node tools/duplication.mjs . --max-exact 17 --max-blocks 15
+      - name: Tracked tree hygiene
+        run: uv run pytest tests/test_hygiene.py -q
+
+  tests:
+    name: tests (python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14, windows-2022]
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install from the lockfile
+        run: uv sync --locked --extra dev --python ${{ matrix.python }}
+      - name: Run the suite with the coverage gate
+        run: uv run pytest --cov --cov-report=term-missing --cov-fail-under=82
+
+  fresh-install:
+    name: fresh install from an empty environment
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      # No lockfile and no cache: this is what a user gets from the metadata
+      # alone, with every optional extra, which is the only way an unbounded
+      # dependency or a changed library API shows up before a tag rather than
+      # after one.
+      - name: Install into an empty virtual environment and run the suite
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/fresh"
+          "$RUNNER_TEMP/fresh/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/fresh/bin/python" -m pip install -e ".[sentry,dev]"
+          "$RUNNER_TEMP/fresh/bin/python" -m pytest -q
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lockfile
+        run: uv sync --locked --extra dev
+      - name: pip-audit over the runtime dependencies
+        run: |
+          uv tool install pip-audit
+          uv run --with pip-audit python scripts/audit_runtime.py
+
+  container:
+    name: container build and smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build
+        run: docker build -t rotessa:ci .
+      - name: Smoke test the image
+        run: |
+          docker run --rm rotessa:ci --version
+          docker run --rm rotessa:ci --db /tmp/smoke.db db init
+          docker run --rm rotessa:ci --db /tmp/smoke.db diag health
+
+  service:
+    name: health endpoint answers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lockfile
+        run: uv sync --locked --extra dev
+      - name: Start the service and probe every endpoint
+        run: |
+          set -euo pipefail
+          export ROTESSA_DB="$RUNNER_TEMP/rotessa.db" ROTESSA_ACTOR=ci
+          uv run rotessa db init
+          uv run rotessa serve --host 127.0.0.1 --port 8099 &
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8099/healthz > /tmp/health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"ok": true' /tmp/health.json
+          curl -fsS http://127.0.0.1:8099/readyz | grep -q '"ready": true'
+          curl -fsS http://127.0.0.1:8099/metrics | grep -q 'rotessa_clients'
+          kill %1

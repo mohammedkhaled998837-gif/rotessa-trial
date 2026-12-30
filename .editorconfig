@@ -1,0 +1,21 @@
+# One formatting contract for the files no Python linter reads: the docs, the
+# workflows, the CSVs and the shell scripts. ruff owns the Python.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{md,markdown}]
+indent_size = 2
+trim_trailing_whitespace = false
+
+[*.{yml,yaml,toml,json,csv}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab

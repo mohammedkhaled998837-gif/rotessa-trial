@@ -1,0 +1,76 @@
+"""How much care each client had, month by month.
+
+The hours are the care delivered in the month it was delivered, so a client whose care is falling
+away shows it one month at a time.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+import pytest
+
+from rotessa.clock import FrozenClock
+from rotessa.domain import client_hours_trend
+from rotessa.errors import InputError
+from rotessa.store.database import Database
+from tests.cli_harness import json_ok, run, seed
+from tests.factories import Window, a_visit
+
+CLOCK = FrozenClock(datetime(2026, 3, 16, 12, 0, tzinfo=timezone.utc))
+
+WINDOW: Window = {"start": date(2026, 1, 1), "end": date(2026, 3, 31)}
+
+
+def test_each_month_is_read_apart(database: Database, seeded: None) -> None:
+    a_visit(database, CLOCK.now(), day_on=date(2026, 1, 12), minutes=600)
+    a_visit(database, CLOCK.now(), day_on=date(2026, 2, 4), minutes=300)
+
+    report = client_hours_trend.client_hours_trend(database, **WINDOW)
+
+    assert [row.delivered_minutes for row in report.rows] == [600, 300]
+    assert report.delivered_minutes == 900
+    assert report.clients == 1
+
+
+def test_a_window_with_no_care_has_no_rows(database: Database, seeded: None) -> None:
+    assert client_hours_trend.client_hours_trend(database, **WINDOW).rows == ()
+
+
+def test_a_backwards_window_is_refused(database: Database, seeded: None) -> None:
+    with pytest.raises(InputError):
+        client_hours_trend.client_hours_trend(
+            database, start=date(2026, 4, 1), end=date(2026, 3, 1)
+        )
+
+
+def test_the_report_reads_from_the_command_line(
+    capsys: pytest.CaptureFixture[str], desk: str
+) -> None:
+    seed(capsys)
+
+    rows = json_ok(
+        capsys, "report", "client-hours-trend", "--from", "2026-01-01", "--to", "2026-03-31"
+    )
+
+    assert rows == []
+
+
+def test_the_report_can_be_handed_over_as_a_file(
+    capsys: pytest.CaptureFixture[str], desk: str
+) -> None:
+    seed(capsys)
+
+    status, out, _ = run(
+        capsys,
+        "report",
+        "client-hours-trend",
+        "--from",
+        "2026-01-01",
+        "--to",
+        "2026-03-31",
+        "--csv",
+    )
+
+    assert status == 0
+    assert out.splitlines()[0] == "client_reference,month,delivered_minutes"

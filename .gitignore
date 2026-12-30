@@ -1,0 +1,54 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+
+# Runtime data
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+backups/
+
+# Node and editor noise
+node_modules/
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Internal working notes never belong in the tracked tree
+STATE.md
+TODO.md
+PLAN.md
+NOTES.md
+SCRATCH.md
+JOURNAL.md
+PROGRESS.md
+
+# SQLite scratch files a hand-run experiment leaves behind
+X
+X-shm
+X-wal

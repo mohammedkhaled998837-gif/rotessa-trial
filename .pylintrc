@@ -1,0 +1,13 @@
+# Pylint is the second pair of eyes: ruff reads one file at a time, pylint
+# follows imports. Only the error category is enforced, so the gate catches
+# undefined names, bad super calls and duplicate keys without arguing about
+# style, which ruff already owns.
+[MAIN]
+jobs = 0
+
+[MESSAGES CONTROL]
+errors-only = yes
+
+[REPORTS]
+output-format = text
+reports = no

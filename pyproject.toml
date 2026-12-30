@@ -1,0 +1,124 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rotessa"
+dynamic = ["version"]
+description = "Home-care rota and billing: care plans, visit scheduling, carer cover, funder invoices and pay."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Trial Author", email = "trial-owner@users.noreply.github.com" }]
+keywords = ["home-care", "rota", "scheduling", "invoicing", "cli"]
+classifiers = [
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Office/Business :: Financial :: Accounting",
+]
+# Every requirement carries a lower and an upper bound. A floor alone lets an
+# install months from now pick up a major version nobody tested, which is how a
+# clean environment ends up failing where the development one passed.
+dependencies = [
+    "structlog>=26.1.0,<27",
+]
+
+[project.optional-dependencies]
+sentry = ["sentry-sdk>=3.1.0,<4"]
+dev = [
+  "codespell>=2.4.3,<3",
+  "vulture>=2.16,<3",
+  "pytest>=9.2.0,<10",
+  "pytest-cov>=7.1.0,<8",
+  "hypothesis>=6.168.5,<7",
+  "mypy>=2.5.0,<3",
+  "pylint>=4.1.5,<5",
+  "ruff>=0.17.8,<1",
+]
+
+[project.scripts]
+rotessa = "rotessa.cli.main:main"
+
+[tool.hatch.version]
+path = "src/rotessa/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rotessa"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["rotessa"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RET", "ARG", "PTH", "RUF", "S"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "ARG001", "ARG002", "SIM117"]
+# S608 is a false positive by construction in the store: every value is a bound
+# parameter, and the only interpolated text is a column name or clause shape
+# taken from an allowlist. The skip is scoped to that folder; the rest of the
+# source is checked with the rule on.
+"src/rotessa/store/*" = ["S608"]
+# The tools are command-line scripts: the terminal is their output, and they run
+# the project's own commands, which are a fixed list built in the file and never
+# anything a caller supplies. ``git`` is found on the path rather than hard-coded
+# to one installation, which is what S607 objects to.
+"tools/*" = ["T201", "S603", "S607"]
+"scripts/*" = ["T201", "S603"]
+
+[tool.pylint.main]
+# Ruff owns style and most bug classes. Pylint is here for the errors it sees
+# that a linter running one file at a time cannot: undefined names across
+# imports, bad super calls, duplicate keys, and unreachable code after a raise.
+errors-only = true
+jobs = 0
+
+[tool.vulture]
+# Dead code is a defect in a tool that is meant to be handed over: an unused
+# function is a promise nobody keeps. Confidence 80 catches unused variables,
+# imports and unreachable code without flagging duck-typed callbacks.
+min_confidence = 80
+paths = ["src"]
+
+[tool.codespell]
+skip = "uv.lock,*.pyc,.git,dist,build"
+quiet-level = 2
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src", "tests"]
+warn_unreachable = true
+show_error_codes = true
+
+# The tests are checked, but they are not required to annotate every helper: a fixture that
+# returns a database and a builder that takes a dict are scaffolding, and the strictness that
+# matters is the source's. The errors that remain here are real mismatches - a wrong argument,
+# a None that is not checked - and they fail the run like the source's do.
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["structlog.*", "sentry_sdk.*"]
+ignore_missing_imports = true
