@@ -20,8 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Name the commit before this one as the previous release
-        run: git tag v0.135.0 HEAD~1
+      - run: git tag v0.135.0 HEAD~1
       - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
         with:
           enable-cache: true
@@ -88,8 +87,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Name the commit before this one as the previous release
-        run: git tag v0.135.0 HEAD~1
+      - run: git tag v0.135.0 HEAD~1
       - uses: astral-sh/setup-uv@1433459b8b2ef3e40689abb4c58ea999f6a59b67 # v6.8
         with:
           enable-cache: true
@@ -108,8 +106,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Name the commit before this one as the previous release
-        run: git tag v0.135.0 HEAD~1
+      - run: git tag v0.135.0 HEAD~1
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"

@@ -18,8 +18,8 @@ from datetime import date
 
 from rotessa.domain.unit_cost import unit_cost
 from rotessa.errors import InputError
+from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -74,7 +74,7 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
     minutes: dict[str, int] = {}
     rates: dict[str, int] = {}
     clients: dict[str, str] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         reference = clients.get(visit.client_id)
         if reference is None:

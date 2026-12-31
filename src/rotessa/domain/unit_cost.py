@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.store import care as care_store
 from rotessa.store import pay_lines as pay_line_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -70,7 +70,7 @@ def _next_month(day: date) -> date:
 def _minutes_delivered(database: Database, *, start: date, end: date) -> dict[date, int]:
     """The minutes of care actually delivered, by the month of the visit."""
     delivered: dict[date, int] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         month = _month_start(movement.day_on)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     return delivered

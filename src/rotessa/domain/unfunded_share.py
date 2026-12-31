@@ -17,8 +17,8 @@ from datetime import date
 
 from rotessa.domain import money_groups
 from rotessa.errors import InputError
+from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -65,7 +65,7 @@ def unfunded_share(database: Database, *, start: date, end: date) -> UnfundedSha
         unfunded[line.funder_reference] = unfunded.get(line.funder_reference, 0) + line.minutes
     delivered: dict[str, int] = {}
     funders: dict[str, str] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         reference = funders.get(visit.client_id)
         if reference is None:

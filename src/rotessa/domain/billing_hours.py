@@ -16,7 +16,7 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing_reports
-from rotessa.store import visits as visit_store
+from rotessa.store import care as care_store
 from rotessa.store.database import Database
 
 
@@ -64,7 +64,7 @@ def billing_hours(database: Database, *, start: date, end: date) -> BillingHours
             context={"field": "to", "value": end.isoformat()},
         )
     delivered: dict[date, int] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         month = movement.day_on.replace(day=1)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     billed = billing_reports.billed_minutes_by_month(database, start=start, end=end)

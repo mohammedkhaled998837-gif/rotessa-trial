@@ -15,10 +15,10 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
+from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 #: Which side of the agency a read is about.
@@ -115,7 +115,7 @@ def funder_rate_ageing(database: Database, *, start: date, end: date) -> RateAge
 def carer_rate_ageing(database: Database, *, start: date, end: date) -> RateAgeing:
     """What each carer earns an hour, how long that rate has stood and the pay it carried."""
     minutes: dict[str, int] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         if visit.carer_id is None:
             continue

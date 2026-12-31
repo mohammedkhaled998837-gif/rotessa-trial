@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.store import care as care_store
 from rotessa.store import pay_lines as pay_line_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -69,7 +69,7 @@ def pay_per_delivered_hour(database: Database, *, start: date, end: date) -> Pay
         month = line.day_on.replace(day=1)
         pay[month] = pay.get(month, 0) + line.amount_cents
     delivered: dict[date, int] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         month = movement.day_on.replace(day=1)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     months: list[DeliveredHourMonth] = []

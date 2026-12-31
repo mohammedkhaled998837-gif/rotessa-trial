@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 from rotessa.store.records import Visit
 
@@ -68,7 +68,7 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
         )
     funder_rates: dict[tuple[str, date], int] = {}
     counted: dict[str, list[int]] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         delivered = movement.minutes
         if delivered == 0 or visit.carer_id is None:

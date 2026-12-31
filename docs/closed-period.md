@@ -79,7 +79,7 @@ The visit record holds the latest delivered minutes for the next invoice and pay
 An edit before the first bill or run corrects that delivery. Once a covering bill or run
 has been withdrawn, the comparison keeps the original minutes and posts the change on the
 correction date. The audit entry records the before and after counts. Older entries use the
-recorded UTC date when there is no local day. See domain/visits.py:263 and store/visits.py:308.
+recorded UTC date when there is no local day. See domain/visits.py:263 and store/care.py:35.
 
 ### Reports that keep event dates
 
@@ -222,5 +222,5 @@ Paths are relative to the project root. The five new tests are in test_closed_pe
 | src/rotessa/cli/commands | common.py, reporting_money.py |
 | src/rotessa/cli/render | base.py, billing_hours.py, billing_lag.py, carer_margin.py, client_billing.py, client_billing_trend.py, client_hour_margin.py, client_rate_trend.py, funder_hour_margin.py, funder_rate_trend.py, margin_per_hour.py, pay_per_delivered_hour.py, task_margin.py, unbilled_care.py |
 | src/rotessa/domain | billing_hours.py, billing_lag.py, carer_margin.py, client_billing.py, client_billing_trend.py, client_concentration.py, client_margin.py, client_margin_trend.py, funder_margin.py, funder_margin_trend.py, margin_per_hour.py, money_figures.py, money_groups.py, money_views.py, pay_per_delivered_hour.py, rate_ageing.py, rate_gap.py, task_margin.py, unbilled_care.py, unfunded_share.py, unit_cost.py, visits.py |
-| src/rotessa/store | billing.py, billing_reports.py, ledger.py, visits.py |
+| src/rotessa/store | billing.py, billing_reports.py, care.py, ledger.py |
 | tests | baseline_tests.json, test_cli.py, test_closed_period.py, test_invoice_line_no_description.py, test_invoice_no_due.py, test_invoice_no_issue_date.py, test_invoice_no_lines.py, test_invoice_zero_lines.py, test_money_end_to_end.py, test_timeline.py, test_unfunded_report.py |

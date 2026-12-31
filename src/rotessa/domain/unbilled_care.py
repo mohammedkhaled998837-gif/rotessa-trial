@@ -20,8 +20,8 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing_reports
+from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 #: Every client is read, because a client nobody billed is exactly what this asks about.
@@ -67,7 +67,7 @@ def unbilled_care(database: Database, *, start: date, end: date) -> UnbilledCare
             context={"field": "to", "value": end.isoformat()},
         )
     delivered: dict[str, int] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         delivered[visit.client_id] = delivered.get(visit.client_id, 0) + (movement.minutes)
     billed = {

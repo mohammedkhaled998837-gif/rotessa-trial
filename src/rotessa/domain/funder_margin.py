@@ -16,9 +16,9 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
+from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -76,7 +76,7 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
     minutes: dict[str, int] = {}
     rates: dict[str, int] = {}
     funder_of: dict[str, str] = {}
-    for movement in visit_store.care_movements(database, start=start, end=end):
+    for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
         delivered = movement.minutes
         if delivered == 0 or visit.carer_id is None:
