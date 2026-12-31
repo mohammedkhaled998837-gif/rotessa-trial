@@ -233,5 +233,5 @@ def test_the_report_can_be_handed_over_as_a_file(
 
     assert status == 0
     assert out.splitlines()[0] == "invoice,funder,amount,opened,settled,days,outcome,reason"
-    assert out.splitlines()[1].startswith("INV-2026-00001,FUN-001,6.00,2026-03-10,2026-03-20,10,")
+    assert out.splitlines()[1].startswith(f"{number},FUN-001,6.00,2026-03-10,2026-03-20,10,")
     assert out.splitlines()[1].endswith(",rejected,not signed")

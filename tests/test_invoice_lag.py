@@ -15,7 +15,7 @@ from rotessa.clock import FrozenClock
 from rotessa.domain import billing, invoice_lag
 from rotessa.errors import InputError
 from rotessa.store.database import Database
-from tests.cli_harness import a_completed_visit, json_ok, run, seed
+from tests.cli_harness import a_completed_visit, an_issued_invoice, json_ok, run, seed
 from tests.factories import a_visit
 
 CLOCK = FrozenClock(datetime(2026, 4, 20, 18, 0, tzinfo=timezone.utc))
@@ -88,21 +88,7 @@ def test_the_report_reads_from_the_command_line(
 ) -> None:
     seed(capsys)
     a_completed_visit(capsys)
-    assert (
-        run(
-            capsys,
-            "invoice",
-            "build",
-            "--funder",
-            "FUN-001",
-            "--from",
-            "2026-03-01",
-            "--to",
-            "2026-03-31",
-        )[0]
-        == 0
-    )
-    assert run(capsys, "invoice", "issue", "INV-2026-00001", "--on", "2026-03-09")[0] == 0
+    an_issued_invoice(capsys)
 
     payload = json_ok(capsys, "report", "invoice-lag", "--from", "2026-03-01", "--to", "2026-03-31")
 
@@ -117,21 +103,7 @@ def test_the_report_can_be_handed_over_as_a_file(
 ) -> None:
     seed(capsys)
     a_completed_visit(capsys)
-    assert (
-        run(
-            capsys,
-            "invoice",
-            "build",
-            "--funder",
-            "FUN-001",
-            "--from",
-            "2026-03-01",
-            "--to",
-            "2026-03-31",
-        )[0]
-        == 0
-    )
-    assert run(capsys, "invoice", "issue", "INV-2026-00001", "--on", "2026-03-09")[0] == 0
+    an_issued_invoice(capsys)
 
     status, out, _ = run(
         capsys, "report", "invoice-lag", "--from", "2026-03-01", "--to", "2026-03-31", "--csv"
