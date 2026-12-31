@@ -135,7 +135,7 @@ def main() -> int:
         run(["rota", "cover", "--from", "2026-03-02", "--to", "2026-03-15"])
         day = as_json(["visit", "day", "--on", "2026-03-02"])
         visit_id = day[0]["id"] if isinstance(day, list) and day else ""
-        run(["visit", "start", visit_id])
+        run(["visit", "start", visit_id, "--at", "09:05"])
         run(["visit", "complete", visit_id, "--minutes", "55"])
         run(
             [
