@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.client_billing import ClientBillingReport
 
@@ -11,16 +11,16 @@ def client_billing_text(report: ClientBillingReport) -> str:
     """Each client's billed hours, the money and the hour it came to."""
     body = listing(
         report.clients,
-        "No invoice was issued in the window.",
+        "No billing in the window.",
         ["Client", "Hours", "Billed", "An hour"],
         lambda row: [
             row.client_reference,
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.amount_cents),
             money(row.rate_cents),
         ],
     )
-    hours = f"{report.minutes // 60}h {report.minutes % 60:02d}m"
+    hours = signed_hours(report.minutes).replace(".", "h ") + "m"
     return f"{body}\n  {hours} billed for {money(report.amount_cents)}"
 
 

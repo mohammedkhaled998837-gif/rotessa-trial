@@ -4,8 +4,8 @@ The concentration report asks the same question about a funder, and a funder is 
 one is a negotiation. A client is a person, and losing one is quieter. A book where a tenth of the
 clients carry half the billing loses half its money one discharge at a time.
 
-The money is the invoice lines issued in the window, by the client they name, so the shares add up
-to what the window billed rather than to what a particular report happened to include.
+Minutes and line amounts use the month of care for a first issue. Withdrawals,
+credits and replacements affect the shares when posted.
 """
 
 from __future__ import annotations

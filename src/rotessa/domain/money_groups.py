@@ -19,8 +19,7 @@ from rotessa.domain import cash as cash_rules
 from rotessa.domain import collection_reports
 from rotessa.domain import refunds as refund_rules
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
-from rotessa.store import parties as party_store
+from rotessa.store import billing_reports
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
 
@@ -197,7 +196,7 @@ class UnfundedLine:
     client_reference: str
     funder_reference: str
     invoice_number: str
-    period_start: date
+    day_on: date
     minutes: int
 
 
@@ -211,38 +210,22 @@ class ClientMinutes:
 
 
 def unfunded_lines(database: Database, *, start: date, end: date) -> list[UnfundedLine]:
-    """The unbilled minutes invoice line by invoice line, which both views add up.
-
-    A void invoice is not care that happened, and an invoice outside the window is a
-    different month's argument, so both are left out here rather than in each report:
-    a per-funder figure and a per-client figure that disagreed about the same care
-    would be two answers to one question.
-    """
+    """Read the same signed minutes for client, funder, value and coverage reports."""
     if end < start:
         raise InputError(
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    lines: list[UnfundedLine] = []
-    for invoice in billing_store.list_invoices(database):
-        if invoice.state.value == "void":
-            continue
-        if invoice.period_start < start or invoice.period_end > end:
-            continue
-        funder = party_store.get_funder(database, invoice.funder_id)
-        for line in billing_store.lines_for(database, invoice.id):
-            if line.funded or not line.minutes:
-                continue
-            lines.append(
-                UnfundedLine(
-                    client_reference=line.client_reference,
-                    funder_reference=funder.reference,
-                    invoice_number=invoice.number,
-                    period_start=invoice.period_start,
-                    minutes=line.minutes,
-                )
-            )
-    return lines
+    return [
+        UnfundedLine(
+            client_reference=row["client_reference"],
+            funder_reference=row["funder"],
+            invoice_number=row["number"],
+            day_on=date.fromisoformat(row["day_on"]),
+            minutes=row["minutes"],
+        )
+        for row in billing_reports.unfunded_by_care(database, start=start, end=end)
+    ]
 
 
 def unfunded_by_client(database: Database, *, start: date, end: date) -> list[ClientMinutes]:

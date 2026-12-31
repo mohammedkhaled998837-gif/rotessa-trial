@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.margin_per_hour import MarginPerHour
 
@@ -17,7 +17,7 @@ def margin_per_hour_text(report: MarginPerHour) -> str:
             month.month_start.isoformat()[:7],
             money(month.revenue_cents),
             money(month.cost_cents),
-            f"{month.delivered_minutes // 60}.{month.delivered_minutes % 60:02d}",
+            signed_hours(month.delivered_minutes),
             "-" if month.delivered_minutes == 0 else money(month.margin_per_hour_cents),
         ],
     )

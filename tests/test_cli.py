@@ -240,8 +240,14 @@ def test_an_unpaid_pay_run_is_reported_until_it_is_paid(
     assert rows[0]["carer"] == "CAR-0001"
     assert rows[0]["amount_cents"] > 0
 
-    paid = json_ok(capsys, "pay", "paid", "--from", "2026-03-01", "--to", "2026-03-08")
+    paid = json_ok(
+        capsys, "pay", "paid", "--from", "2026-03-01", "--to", "2026-03-08", "--on", "2026-04-30"
+    )
     assert paid["lines_paid"] == 1
+    status, previous = json_run(capsys, "report", "payroll", "--as-of", "2026-04-29")
+    assert status == 1
+    assert previous == [{**rows[0], "days_since_period_end": 52}]
+    assert previous[0]["amount_cents"] == 1_500
 
     status, rows = json_run(capsys, "report", "payroll", "--as-of", "2026-04-30")
     assert status == 0

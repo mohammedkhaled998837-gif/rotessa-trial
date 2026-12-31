@@ -295,7 +295,12 @@ def correct_minutes(
             action="visit.correct_minutes",
             entity="visit",
             entity_id=visit.id,
-            detail={"before": delivered_minutes(visit), "after": minutes, "reason": reason.strip()},
+            detail={
+                "on": clock.today().isoformat(),
+                "before": delivered_minutes(visit),
+                "after": minutes,
+                "reason": reason.strip(),
+            },
         )
     return visit_store.get(database, visit.id)
 

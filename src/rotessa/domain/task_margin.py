@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
@@ -66,11 +65,10 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
     carer_rates: dict[str, int] = {}
     client_rates: dict[tuple[str, date], int] = {}
     counted: dict[str, list[int]] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        delivered = visit.minutes_delivered or 0
-        if delivered <= 0:
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
+        delivered = movement.minutes
+        if delivered == 0:
             continue
         task = visit.task.strip() or "unspecified"
         running = counted.setdefault(task, [0, 0, 0])
@@ -80,8 +78,8 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
             if rate is None:
                 rate = carer_store.get(database, visit.carer_id).pay_rate_cents
                 carer_rates[visit.carer_id] = rate
-            running[2] += round(delivered * rate / 60)
-        running[1] += round(delivered * _funder_rate(database, client_rates, visit) / 60)
+            running[2] += movement.value_at(rate)
+        running[1] += movement.value_at(_funder_rate(database, client_rates, visit))
     rows = [
         TaskMargin(
             task=task,

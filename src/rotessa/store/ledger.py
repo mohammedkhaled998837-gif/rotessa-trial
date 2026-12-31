@@ -14,12 +14,28 @@ from rotessa.store.database import Database
 
 MOVEMENT_ORDER = ("invoiced", "credited", "received", "refunded", "written_off")
 
-# Keep the source date and sign of each event here. No branch depends on
-# whether the invoice is still outstanding at the time the report is read.
+# A first claim belongs beside the care in a comparison. A replacement is a
+# new posting. Older rows have no pricing snapshot, so require a dated prior
+# withdrawal for the same funder and period before treating one as a reissue.
+_CARE_DAY = """
+    CASE WHEN COALESCE(
+        (SELECT replaces_id IS NOT NULL FROM invoice_pricing WHERE invoice_id = claim.id),
+        EXISTS (
+            SELECT 1 FROM invoices old
+            WHERE old.funder_id = claim.funder_id
+              AND old.period_start = claim.period_start AND old.period_end = claim.period_end
+              AND old.issued_on IS NOT NULL AND old.voided_on <= claim.issued_on
+              AND (old.issued_on < claim.issued_on OR
+                   (old.issued_on = claim.issued_on AND old.rowid < claim.rowid))
+        )
+    ) THEN issued_on ELSE period_start END
+"""
+
+# Date and sign each event independently of today's outstanding balance.
 _EVENTS = """
 WITH events(invoice_id, event_id, day_on, kind, amount, detail, method, seq) AS (
-    SELECT id, id, issued_on, 'invoice', total_cents,
-           period_start || '..' || period_end, NULL, 0 FROM invoices
+    SELECT id, id, {issue_day}, 'invoice', total_cents,
+           period_start || '..' || period_end, NULL, 0 FROM invoices AS claim
     UNION ALL
     SELECT invoice_id, id, issued_on, 'credit', -amount_cents, reason, NULL, 1
     FROM credit_notes
@@ -98,10 +114,14 @@ def movements(
     funder_reference: str | None = None,
     invoice_id: str | None = None,
     payroll: bool = False,
+    by_care: bool = False,
     select: str = "SELECT * FROM movements ORDER BY day_on, seq, number, event_id",
     parameters: tuple[object, ...] = (),
 ) -> list[Row]:
     """Read signed movements, optionally grouped by a store-owned SELECT.
+
+    With by_care only the first issue moves to the care period start. The
+    actual issue date remains available as issued_on for measuring delays.
 
     Commands name the last included day. Internally every interval ends just
     before the following midnight. Apply scope before grouping or joining
@@ -109,7 +129,9 @@ def movements(
     """
     if payroll and (funder_reference is not None or invoice_id is not None):
         raise ValueError("pay runs cannot be filtered by an invoice or funder")
-    sql = _PAY_EVENTS if payroll else _EVENTS
+    sql = (
+        _PAY_EVENTS if payroll else _EVENTS.format(issue_day=_CARE_DAY if by_care else "issued_on")
+    )
     values = [start.isoformat()]
     if end < date.max:
         sql += " AND e.day_on < ?"

@@ -74,7 +74,8 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
     minutes: dict[str, int] = {}
     rates: dict[str, int] = {}
     clients: dict[str, str] = {}
-    for visit in visit_store.completed_between(database, start=start, end=end):
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
         reference = clients.get(visit.client_id)
         if reference is None:
             client = party_store.get_client(database, visit.client_id)
@@ -82,12 +83,7 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
             reference = funder.reference
             clients[visit.client_id] = reference
             rates[reference] = funder.hourly_rate_cents
-        delivered = (
-            visit.minutes_delivered
-            if visit.minutes_delivered is not None
-            else visit.duration_minutes
-        )
-        minutes[reference] = minutes.get(reference, 0) + delivered
+        minutes[reference] = minutes.get(reference, 0) + movement.minutes
     funders = tuple(
         sorted(
             (

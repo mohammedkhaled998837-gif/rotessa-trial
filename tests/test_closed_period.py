@@ -441,12 +441,22 @@ def test_11a_withdraw_and_reissue_in_january(book: Desk) -> None:
     for name, key in (
         ("invoice-tax", "total_cents"),
         ("invoice-size", "billed_cents"),
-        ("margin", "revenue_cents"),
-        ("funder-rate-trend", "amount_cents"),
-        ("client-billing-trend", "billed_cents"),
         ("debt-movement", "invoiced_cents"),
     ):
         assert [row[key] for row in book.report(name, window)] == [16000, 31000], name
+    # The first invoice covers November 30. In January the reversal and
+    # replacement cancel each other and the new care adds 310.00.
+    for name, key in (
+        ("margin", "revenue_cents"),
+        ("funder-rate-trend", "amount_cents"),
+        ("client-billing-trend", "billed_cents"),
+    ):
+        rows = book.report(name, ("2026-11-01", JAN[1]))
+        assert [(row["month"], row[key]) for row in rows] == [
+            ("2026-11", 16000),
+            ("2027-01", 31000),
+        ], name
+        assert book.report(name, DEC) == [], name
     assert book.report("billing-lag", JAN)[0]["billed_cents"] == 31000
 
 
@@ -716,3 +726,227 @@ def test_overdue_visit_is_still_open_the_next_morning(book: Desk, desk: str) -> 
     book.read("visit", "start", visit_id)
     book.read("visit", "complete", visit_id)
     assert late(5) == []
+
+
+def test_care_and_statements_use_different_months_for_the_first_issue(book: Desk) -> None:
+    visit = book.visit("2026-03-02")
+    book.read("visit", "start", visit)
+    book.read("visit", "complete", visit, "--minutes", "60")
+    book.read("funder", "cap", "FUN-001", "--from", "2026-04-01", "--funded-minutes", "300")
+    book.read(
+        "visit", "correct", visit, "--minutes", "55", "--reason", "Signed sheet shows 55 minutes"
+    )
+    book.on("2026-04-01")
+    period = ("--from", MARCH[0], "--to", MARCH[1])
+    book.read("pay", "run", *period)
+    draft = book.read("invoice", "build", "--funder", "FUN-001", *period)
+    number = draft["number"]
+    book.read("invoice", "issue", number)
+
+    # 55 minutes at 24.00 and 15.00 give 22.00 billed, 13.75 pay and 8.25 margin.
+    assert book.statement(MARCH)["closing_cents"] == 0
+    assert book.statement(APRIL)["closing_cents"] == 2200
+    assert book.report("invoice-tax", MARCH) == []
+    assert book.report("invoice-tax", APRIL)[0]["total_cents"] == 2200
+    assert book.report("unbilled-care", MARCH) == []
+    assert book.report("rate-drift", MARCH) == []
+    hours = book.report("billing-hours", (MARCH[0], APRIL[1]))
+    assert [(r["delivered_minutes"], r["billed_minutes"]) for r in hours] == [(55, 55), (0, 0)]
+    lag = book.report("billing-lag", MARCH)[0]
+    assert (lag["billed_cents"], lag["invoices"], lag["median_days"]) == (2200, 1, 1)
+    assert book.report("billing-lag", APRIL) == []
+    for report in ("margin-per-hour", "client-hour-margin", "funder-hour-margin"):
+        row = book.report(report, MARCH)[0]
+        assert (row["margin_cents"], row["margin_per_hour_cents"]) == (825, 900), report
+
+    amounts = {
+        "margin": "revenue_cents",
+        "margin-per-hour": "revenue_cents",
+        "client-billing": "amount_cents",
+        "client-billing-trend": "billed_cents",
+        "client-concentration": "billed_cents",
+        "client-rate-trend": "billed_cents",
+        "funder-rate-trend": "amount_cents",
+        "rate-ageing": "money_in_window_cents",
+        "billing-lag": "billed_cents",
+        "client-margin": "billed_cents",
+        "client-margin-trend": "billed_cents",
+        "client-hour-margin": "billed_cents",
+        "funder-margin": "billed_cents",
+        "funder-margin-trend": "billed_cents",
+        "funder-hour-margin": "billed_cents",
+    }
+    before = {name: book.report(name, MARCH) for name in amounts}
+    book.on("2026-04-02")
+    book.move("credit", number, "6.00")
+    assert book.statement(APRIL)["closing_cents"] == 1600
+    for name, key in amounts.items():
+        assert before[name][0][key] == 2200, name
+        assert book.report(name, MARCH) == before[name], name
+        assert book.report(name, APRIL)[0][key] == -600, name
+
+
+def test_care_report_headings_are_only_in_human_output(book: Desk) -> None:
+    for name in (
+        "billing-hours",
+        "billing-lag",
+        "carer-margin",
+        "client-billing",
+        "client-billing-trend",
+        "client-concentration",
+        "client-hour-margin",
+        "client-margin",
+        "client-margin-trend",
+        "client-rate-trend",
+        "funder-hour-margin",
+        "funder-margin",
+        "funder-margin-trend",
+        "funder-rate-trend",
+        "margin",
+        "margin-per-hour",
+        "pay-per-delivered-hour",
+        "rate-ageing",
+        "rate-drift",
+        "rate-gap",
+        "task-margin",
+        "unbilled-care",
+        "unfunded",
+        "unfunded-cost",
+        "unfunded-share",
+        "unit-cost",
+        "visit-value",
+    ):
+        args = ("report", name, "--from", MARCH[0], "--to", MARCH[1])
+        status, output, _ = run(book.capture, *args)
+        assert status == 0 and "by month of care" in output.splitlines()[0], name
+        with pytest.raises(SystemExit) as help_exit:
+            run(book.capture, "report", name, "--help")
+        assert help_exit.value.code == 0
+        assert "by month of care" in " ".join(book.capture.readouterr().out.split()), name
+        status, csv, _ = run(book.capture, *args, "--csv")
+        assert status == 0 and "by month of care" not in csv, name
+
+
+def test_coverage_keeps_the_care_month_after_a_withdrawal(book: Desk) -> None:
+    book.read("funder", "cap", "FUN-001", "--from", MARCH[0], "--minutes", "30")
+    visit = book.visit("2026-03-02")
+    book.read("visit", "start", visit)
+    book.read("visit", "complete", visit, "--minutes", "60")
+    book.on("2026-04-01")
+    number = book.issue("2026-03-02")
+    book.on("2026-04-20")
+    book.read("invoice", "void", number, "--reason", "wrong period")
+    # 30 minutes beyond the cap at 24.00 per hour. The correction reverses 12.00.
+    for window, minutes in ((MARCH, 30), (APRIL, -30)):
+        cost = book.report("unfunded-cost", window)[0]
+        assert (cost["minutes"], cost["value_cents"]) == (minutes, minutes * 40)
+        assert book.report("unfunded-share", window)[0]["unfunded_minutes"] == minutes
+    rows = book.read(
+        "report", "unfunded", "--by-month", "--from", MARCH[0], "--to", APRIL[1], status=1
+    )
+    assert [(row["month"], row["minutes"]) for row in rows] == [("2026-03", 30), ("2026-04", -30)]
+
+
+def test_a_shorter_replacement_does_not_change_closed_hours_or_margin(book: Desk) -> None:
+    visit = book.visit("2026-03-02")
+    book.read("visit", "start", visit)
+    book.read("visit", "complete", visit, "--minutes", "60")
+    book.on("2026-04-01")
+    number = book.issue("2026-03-02")
+    period = ("--from", MARCH[0], "--to", MARCH[1])
+    book.read("pay", "run", *period)
+    closed = {
+        name: book.report(name, MARCH)
+        for name in (
+            "billing-hours",
+            "margin-per-hour",
+            "client-margin",
+            "funder-margin",
+            "client-margin-trend",
+            "funder-margin-trend",
+            "client-hour-margin",
+            "funder-hour-margin",
+            "unbilled-care",
+            "unfunded-share",
+            "task-margin",
+            "carer-margin",
+            "rate-gap",
+            "unit-cost",
+            "pay-per-delivered-hour",
+        )
+    }
+    assert closed["margin-per-hour"][0]["margin_cents"] == 900
+    book.on("2026-04-20")
+    book.read("invoice", "void", number, "--reason", "short visit")
+    book.read("pay", "void", *period, "--reason", "short visit")
+    book.read("visit", "correct", visit, "--minutes", "55", "--reason", "signed record")
+    # The withdrawal is a separate posting from the May replacement.
+    book.on("2026-05-01")
+    book.issue("2026-03-02")
+    book.read("pay", "run", *period)
+    for name, original in closed.items():
+        assert book.report(name, MARCH) == original, name
+    window = (MARCH[0], "2026-05-31")
+    hours = book.report("billing-hours", window)
+    assert [(r["delivered_minutes"], r["billed_minutes"]) for r in hours] == [
+        (60, 60),
+        (-5, -60),
+        (0, 55),
+    ]
+    status, table, _ = run(
+        book.capture, "report", "billing-hours", "--from", APRIL[0], "--to", APRIL[1]
+    )
+    assert status == 0
+    assert "2026-04 -0.05 -1.00 -0.55" in " ".join(table.split())
+    margins = book.report("margin", window)
+    assert [(r["revenue_cents"], r["cost_cents"]) for r in margins] == [
+        (2400, 1500),
+        (-2400, -1500),
+        (2200, 1375),
+    ]
+    for name in ("client-margin-trend", "funder-margin-trend"):
+        rows = book.report(name, window)
+        assert [(r["billed_cents"], r["pay_cents"]) for r in rows] == [
+            (2400, 1500),
+            (-2400, -125),
+            (2200, 0),
+        ]
+
+
+def test_pre_snapshot_reissue_uses_the_dated_withdrawal(
+    desk: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as old:
+        old.setattr(migrations, "MIGRATIONS", migrations.MIGRATIONS[:35])
+        book = Desk(capsys, monkeypatch)
+    with Database.open(Path(desk)) as database, database.transaction():
+        for number, issued, voided, minutes, cents in (
+            ("first", "2026-04-01", "2026-04-20", 60, 2400),
+            ("second", "2026-04-20", None, 55, 2200),
+        ):
+            database.execute(
+                """INSERT INTO invoices
+                   (id, number, funder_id, period_start, period_end, state, issued_on,
+                    voided_on, due_on, minutes_billed, subtotal_cents, tax_cents, total_cents,
+                    created_at, updated_at)
+                   SELECT ?, ?, id, '2026-03-01', '2026-03-31', ?, ?, ?, '2026-05-20',
+                          ?, ?, 0, ?, '2026-04-01T00:00:00Z', '2026-04-20T00:00:00Z'
+                   FROM funders WHERE reference = 'FUN-001'""",
+                (
+                    number,
+                    number,
+                    "void" if voided else "issued",
+                    issued,
+                    voided,
+                    minutes,
+                    cents,
+                    cents,
+                ),
+            )
+    book.on("2026-05-01")
+    book.read("db", "migrate")
+    window = (MARCH[0], APRIL[1])
+    assert [r["revenue_cents"] for r in book.report("margin", window)] == [2400, -200]
+    assert [r["billed_minutes"] for r in book.report("billing-hours", window)] == [60, -5]
+    assert book.statement(MARCH)["closing_cents"] == 0
+    assert book.statement(APRIL)["closing_cents"] == 2200

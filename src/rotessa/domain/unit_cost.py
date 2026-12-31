@@ -70,14 +70,9 @@ def _next_month(day: date) -> date:
 def _minutes_delivered(database: Database, *, start: date, end: date) -> dict[date, int]:
     """The minutes of care actually delivered, by the month of the visit."""
     delivered: dict[date, int] = {}
-    for visit in visit_store.completed_between(database, start=start, end=end):
-        minutes = (
-            visit.minutes_delivered
-            if visit.minutes_delivered is not None
-            else visit.duration_minutes
-        )
-        month = _month_start(visit.visit_date)
-        delivered[month] = delivered.get(month, 0) + minutes
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        month = _month_start(movement.day_on)
+        delivered[month] = delivered.get(month, 0) + movement.minutes
     return delivered
 
 

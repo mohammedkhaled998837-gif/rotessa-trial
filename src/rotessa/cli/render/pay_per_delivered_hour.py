@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_per_delivered_hour import PayPerDeliveredHour
 
@@ -16,7 +16,7 @@ def pay_per_delivered_hour_text(report: PayPerDeliveredHour) -> str:
         lambda month: [
             month.month_start.isoformat()[:7],
             money(month.pay_cents),
-            f"{month.delivered_minutes // 60}.{month.delivered_minutes % 60:02d}",
+            signed_hours(month.delivered_minutes),
             "-" if month.cost_per_hour_cents is None else money(month.cost_per_hour_cents),
         ],
     )

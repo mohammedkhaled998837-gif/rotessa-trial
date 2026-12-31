@@ -5,11 +5,8 @@ much of the billing one funder carries. Neither says which contract earns its ke
 can be the biggest by billing and still be the one that costs the most to serve, because the
 care it buys is delivered by bank carers at a bank rate.
 
-Billing is the invoice lines of the invoices issued in the window, attributed to the funder
-that pays for the client. The cost is the pay of the care delivered in the window: each
-completed visit's delivered minutes at the rate of the carer who did it. The two sides are
-read from their own dates, which is why the margin is a figure for a period and not a
-reconciliation of one invoice.
+The first invoice and the cost of delivered care share a care window. Later
+withdrawals, credits and replacements affect the months they are posted in.
 """
 
 from __future__ import annotations
@@ -18,7 +15,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import billing as billing_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -75,16 +71,15 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end))
+    billed = dict(billing_store.billed_by_funder(database, start=start, end=end, by_care=True))
     pay: dict[str, int] = {}
     minutes: dict[str, int] = {}
     rates: dict[str, int] = {}
     funder_of: dict[str, str] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        delivered = visit.minutes_delivered or 0
-        if delivered <= 0 or visit.carer_id is None:
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
+        delivered = movement.minutes
+        if delivered == 0 or visit.carer_id is None:
             continue
         reference = funder_of.get(visit.client_id)
         if reference is None:
@@ -95,7 +90,7 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
         if rate is None:
             rate = carer_store.get(database, visit.carer_id).pay_rate_cents
             rates[visit.carer_id] = rate
-        pay[reference] = pay.get(reference, 0) + round(delivered * rate / 60)
+        pay[reference] = pay.get(reference, 0) + movement.value_at(rate)
         minutes[reference] = minutes.get(reference, 0) + delivered
     rows = [
         FunderMargin(

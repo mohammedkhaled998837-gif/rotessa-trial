@@ -163,12 +163,8 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     gap.add_argument("--csv", action="store_true", help="print the table as CSV")
     common.add_json(gap)
     gap.set_defaults(handler=handle_cash_gap)
-    margin = actions.add_parser("margin", help="billing against the pay it took, month by month")
-    margin.add_argument("--from", dest="start", required=True, type=common.iso_date)
-    margin.add_argument("--to", dest="end", required=True, type=common.iso_date)
-    margin.add_argument("--csv", action="store_true", help="print the table as CSV")
-    common.add_json(margin)
-    margin.set_defaults(handler=handle_margin)
+    margin = common.add_window(actions, "margin", "billing against the pay it took", handle_margin)
+    common.add_csv(margin)
     exposure = actions.add_parser(
         "bad-debt", help="what could still fail to arrive, against the billing it came from"
     )
@@ -202,21 +198,18 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     )
     common.add_json(outcomes)
     outcomes.set_defaults(handler=handle_dispute_outcomes)
-    hour = actions.add_parser("unit-cost", help="what an hour of delivered care costs")
-    hour.add_argument("--from", dest="start", required=True, type=common.iso_date)
-    hour.add_argument("--to", dest="end", required=True, type=common.iso_date)
-    hour.add_argument("--csv", action="store_true", help="print the table as CSV")
-    hour.add_argument("--by-month", action="store_true", help="read the cost month by month")
-    common.add_json(hour)
-    hour.set_defaults(handler=handle_unit_cost)
-    thin = actions.add_parser(
-        "rate-gap", help="what each contract pays an hour against what an hour costs"
+    hour = common.add_window(
+        actions, "unit-cost", "what an hour of delivered care costs", handle_unit_cost
     )
-    thin.add_argument("--from", dest="start", required=True, type=common.iso_date)
-    thin.add_argument("--to", dest="end", required=True, type=common.iso_date)
-    thin.add_argument("--csv", action="store_true", help="print the table as CSV")
-    common.add_json(thin)
-    thin.set_defaults(handler=handle_rate_gap)
+    common.add_csv(hour)
+    hour.add_argument("--by-month", action="store_true", help="read the cost month by month")
+    thin = common.add_window(
+        actions,
+        "rate-gap",
+        "what each contract pays an hour against what an hour costs",
+        handle_rate_gap,
+    )
+    common.add_csv(thin)
     lag = actions.add_parser("invoice-lag", help="how long a period waits to be billed")
     lag.add_argument("--from", dest="start", required=True, type=common.iso_date)
     lag.add_argument("--to", dest="end", required=True, type=common.iso_date)
@@ -270,14 +263,12 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     movement.add_argument("--by-funder", action="store_true", help="split the balance per funder")
     common.add_json(movement)
     movement.set_defaults(handler=handle_debt_movement)
-    unfunded = actions.add_parser("unfunded", help="minutes delivered beyond each funder's cap")
-    unfunded.add_argument("--from", dest="start", required=True, type=common.iso_date)
-    unfunded.add_argument("--to", dest="end", required=True, type=common.iso_date)
-    unfunded.add_argument("--csv", action="store_true", help="print the table as CSV")
+    unfunded = common.add_window(
+        actions, "unfunded", "minutes delivered beyond each funder's cap", handle_unfunded
+    )
+    common.add_csv(unfunded)
     unfunded.add_argument("--by-client", action="store_true", help="add the minutes up per client")
     unfunded.add_argument("--by-month", action="store_true", help="group the minutes by month")
-    common.add_json(unfunded)
-    unfunded.set_defaults(handler=handle_unfunded)
 
 
 def handle_disputes_open(ctx: CliContext, args: argparse.Namespace) -> int:

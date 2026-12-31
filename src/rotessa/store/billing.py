@@ -350,13 +350,19 @@ def owed_invoices(database: Database, *, funder_id: str | None = None) -> list[O
 
 
 def billed_by_funder(
-    database: Database, *, start: date, end: date, before_credits: bool = False
+    database: Database,
+    *,
+    start: date,
+    end: date,
+    before_credits: bool = False,
+    by_care: bool = False,
 ) -> list[tuple[str, int]]:
     """Signed billing in the window. Credit ratios need the pre-credit denominator."""
     rows = ledger.movements(
         database,
         start=start,
         end=end,
+        by_care=by_care,
         select="""SELECT funder, sum(billed) AS total FROM movements
         WHERE direction != 0 OR (kind = 'credit' AND NOT ?)
         GROUP BY funder ORDER BY total DESC, funder""",
@@ -366,13 +372,19 @@ def billed_by_funder(
 
 
 def billed_by_funder_month(
-    database: Database, *, start: date, end: date, before_credits: bool = False
+    database: Database,
+    *,
+    start: date,
+    end: date,
+    before_credits: bool = False,
+    by_care: bool = False,
 ) -> list[tuple[str, str, int]]:
     """The same figure a month at a time, as (month, funder, billed)."""
     rows = ledger.movements(
         database,
         start=start,
         end=end,
+        by_care=by_care,
         select="""SELECT month, funder, sum(billed) AS total FROM movements
         WHERE direction != 0 OR (kind = 'credit' AND NOT ?)
         GROUP BY month, funder ORDER BY month, total DESC, funder""",

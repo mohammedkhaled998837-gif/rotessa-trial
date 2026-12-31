@@ -57,10 +57,12 @@ def test_a_voided_invoice_contributes_nothing(database: Database, invoice_number
 
     payments.void_invoice(database, CLOCK, number=invoice_number, actor="billing", reason="wrong")
 
-    assert (
-        money_reports.unfunded_by_funder(database, start=MONDAY, end=MONDAY + timedelta(days=6))
-        == []
-    )
+    # The week keeps 60 delivered less 30 funded. The April withdrawal reverses 30.
+    week = money_reports.unfunded_by_funder(database, start=MONDAY, end=MONDAY + timedelta(days=6))
+    void = money_reports.unfunded_by_funder(database, start=CLOCK.today(), end=CLOCK.today())
+    assert [(row.funder_reference, row.minutes) for row in week] == [("FUN-001", 30)]
+    assert [(row.funder_reference, row.minutes) for row in void] == [("FUN-001", -30)]
+    assert sum(row.minutes for row in week + void) == 0
 
 
 def test_the_command_line_reports_it_and_exits_one(
@@ -111,7 +113,10 @@ def test_a_void_invoice_is_not_unfunded_care(database: Database, invoice_number:
 
     rows = money_groups.unfunded_by_client(database, start=MONDAY, end=MONDAY + timedelta(days=6))
 
-    assert rows == []
+    assert [(row.client_reference, row.minutes) for row in rows] == [("CLI-0001", 30)]
+    void = money_groups.unfunded_by_client(database, start=CLOCK.today(), end=CLOCK.today())
+    assert [(row.client_reference, row.minutes) for row in void] == [("CLI-0001", -30)]
+    assert sum(row.minutes for row in rows + void) == 0
 
 
 def test_a_backwards_window_is_refused(database: Database, invoice_number: str) -> None:

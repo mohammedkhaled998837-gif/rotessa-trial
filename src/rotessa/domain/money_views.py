@@ -277,7 +277,7 @@ def credits_by_funder(
 def unfunded_by_month(
     database: Database, *, start: date, end: date
 ) -> list[money_groups.MonthTotal]:
-    """The care given beyond a cap, added up by the month of the invoice period.
+    """Care beyond the cap by month of care, with corrections when posted.
 
     The per-funder figure says whose cap is too low and the per-client one says whose
     plan to change. This says whether it is getting worse, which is the question a
@@ -285,7 +285,7 @@ def unfunded_by_month(
     """
     _check_window(start, end)
     lines = money_groups.unfunded_lines(database, start=start, end=end)
-    return money_groups.group_by_month((line.period_start, line.minutes) for line in lines)
+    return money_groups.group_by_month((line.day_on, line.minutes) for line in lines)
 
 
 def chases_by_month(

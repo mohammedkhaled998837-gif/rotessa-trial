@@ -196,15 +196,19 @@ rotessa rota cover --from 2026-03-02 --to 2026-03-15
 rotessa rota propose --from 2026-03-02 --to 2026-03-15
 rotessa rota gaps --from 2026-03-02 --to 2026-03-15
 rotessa visit day --on 2026-03-02
-rotessa visit alternatives <visit-id>
+visit_id=$(rotessa visit day --on 2026-03-02 --json | python -c 'import json, sys
+print(json.load(sys.stdin)[0]["id"])')
+rotessa visit alternatives "$visit_id"
 
 rotessa med add CLI-0001 --name Metformin --dose 500mg --route oral --at 08:00 \
     --from 2026-03-01
 rotessa med due --on 2026-03-02
-rotessa med record <medication-id> --outcome given --visit <visit-id>
+rotessa med record <medication-id> --outcome given --visit "$visit_id"
 
-rotessa visit start <visit-id>
-rotessa visit complete <visit-id> --minutes 55
+rotessa visit start "$visit_id"
+rotessa visit complete "$visit_id" --minutes 60
+rotessa funder cap FUN-001 --from 2026-04-01 --funded-minutes 300
+rotessa visit correct "$visit_id" --minutes 55 --reason "Signed sheet shows 55 minutes"
 rotessa funder rate FUN-001 --from 2026-04-01 --rate 25.50 --note "annual uplift"
 rotessa funder rates FUN-001
 rotessa invoice build --funder FUN-001 --from 2026-03-01 --to 2026-03-31
@@ -216,6 +220,10 @@ rotessa report compliance --from 2026-03-01 --to 2026-03-31
 rotessa pay run --from 2026-03-01 --to 2026-03-31
 rotessa pay void --from 2026-03-01 --to 2026-03-31 --reason "wrong fortnight"
 ```
+
+The example corrects the only completed visit on 2 March before invoicing or running pay.
+The cap applies per client each week from 1 April. See the
+[correction steps](docs/operations.md#weekly-caps-and-delivered-minutes) for care already billed.
 
 Every command accepts `--json`. Exit statuses and error codes are documented in
 [docs/exit-codes.md](docs/exit-codes.md).

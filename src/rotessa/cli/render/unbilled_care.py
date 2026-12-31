@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.unbilled_care import UnbilledCare
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def unbilled_care_text(report: UnbilledCare) -> str:
@@ -20,14 +15,15 @@ def unbilled_care_text(report: UnbilledCare) -> str:
         ["Client", "Delivered", "Billed", "Unbilled", "Worth"],
         lambda row: [
             f"{row.client_name} ({row.client_reference})",
-            _hours(row.delivered_minutes),
-            _hours(row.billed_minutes),
-            _hours(row.unbilled_minutes),
+            signed_hours(row.delivered_minutes),
+            signed_hours(row.billed_minutes),
+            signed_hours(row.unbilled_minutes),
             money(row.unbilled_value_cents),
         ],
     )
     return (
-        f"{body}\n  {_hours(report.unbilled_minutes)} hours across {len(report.rows)} clients, "
+        f"{body}\n  {signed_hours(report.unbilled_minutes)} hours "
+        f"across {len(report.rows)} clients, "
         f"{money(report.unbilled_value_cents)} nobody billed"
     )
 

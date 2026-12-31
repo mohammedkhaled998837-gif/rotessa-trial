@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.task_margin import TaskMargins
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def task_margin_text(report: TaskMargins) -> str:
@@ -20,7 +15,7 @@ def task_margin_text(report: TaskMargins) -> str:
         ["Care", "Hours", "Earned", "Pay", "An hour"],
         lambda row: [
             row.task,
-            _hours(row.delivered_minutes),
+            signed_hours(row.delivered_minutes),
             money(row.billed_cents),
             money(row.pay_cents),
             "-" if row.margin_per_hour_cents is None else money(row.margin_per_hour_cents),

@@ -2,10 +2,8 @@
 What each client was billed, month by month. The client billing report gives one window as a
 single figure per client. A window is the wrong shape for a client whose care is growing or
 shrinking: two clients can bill the same over a quarter with one of them climbing and the
-other falling away. The months are the months the invoices were issued in, which is when the
-funder was asked, and the client is the reference the line prints. A client with no billing
-in a month has no row for it rather than a zero, because the question is when the money
-came, not how many months it did not.
+other falling away. The first bill follows the care period. Corrections appear in
+their posting months. Months without activity have no row.
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.billing_hours import BillingHours
 
@@ -15,14 +15,14 @@ def billing_hours_text(report: BillingHours) -> str:
         ["Month", "Delivered", "Billed", "Gap"],
         lambda month: [
             month.month_start.isoformat()[:7],
-            f"{month.delivered_minutes // 60}.{month.delivered_minutes % 60:02d}",
-            f"{month.billed_minutes // 60}.{month.billed_minutes % 60:02d}",
-            f"{month.gap_minutes // 60}.{abs(month.gap_minutes) % 60:02d}",
+            signed_hours(month.delivered_minutes),
+            signed_hours(month.billed_minutes),
+            signed_hours(month.gap_minutes),
         ],
     )
     return (
-        f"{body}\n  {report.delivered_minutes // 60}h delivered, "
-        f"{report.billed_minutes // 60}h billed in the window"
+        f"{body}\n  {signed_hours(report.delivered_minutes)}h delivered, "
+        f"{signed_hours(report.billed_minutes)}h billed in the window"
     )
 
 

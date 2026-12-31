@@ -65,10 +65,10 @@ def billing_lag(database: Database, *, start: date, end: date) -> BillingLag:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    billed = dict(billing.billed_by_funder(database, start=start, end=end))
+    billed = dict(billing.billed_by_funder(database, start=start, end=end, by_care=True))
     waits: dict[str, list[int]] = {reference: [] for reference in billed}
     for funder, period_end, issued_on, _ in billing_reports.issued_by_funder(
-        database, start=start, end=end, issues_only=True
+        database, start=start, end=end, issues_only=True, by_care=True
     ):
         waits[funder].append((issued_on - period_end).days)
     rows = [

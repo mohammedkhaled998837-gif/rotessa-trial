@@ -5,10 +5,8 @@ invisible to all of them: it costs the agency the carer's pay and returns nothin
 ageing report can show it because there is no debt to age. This puts the two side by side
 month by month, so the gap is a number rather than a suspicion.
 
-The months are read differently on each side because the two things happen at different
-times: care is delivered in the month it is delivered, and it is billed on the invoice that
-covers it, which may be issued later. That is why the gap is shown month by month and never
-as a single figure for the window.
+A first invoice follows the start of the care period, even when issued later.
+Withdrawals and replacement minutes appear on their own dates.
 """
 
 from __future__ import annotations
@@ -17,7 +15,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import billing_reports
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -67,11 +64,9 @@ def billing_hours(database: Database, *, start: date, end: date) -> BillingHours
             context={"field": "to", "value": end.isoformat()},
         )
     delivered: dict[date, int] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        month = visit.visit_date.replace(day=1)
-        delivered[month] = delivered.get(month, 0) + (visit.minutes_delivered or 0)
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        month = movement.day_on.replace(day=1)
+        delivered[month] = delivered.get(month, 0) + movement.minutes
     billed = billing_reports.billed_minutes_by_month(database, start=start, end=end)
     months: dict[date, list[int]] = {}
     first = start.replace(day=1)

@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -70,11 +69,9 @@ def pay_per_delivered_hour(database: Database, *, start: date, end: date) -> Pay
         month = line.day_on.replace(day=1)
         pay[month] = pay.get(month, 0) + line.amount_cents
     delivered: dict[date, int] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        month = visit.visit_date.replace(day=1)
-        delivered[month] = delivered.get(month, 0) + (visit.minutes_delivered or 0)
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        month = movement.day_on.replace(day=1)
+        delivered[month] = delivered.get(month, 0) + movement.minutes
     months: list[DeliveredHourMonth] = []
     first = start.replace(day=1)
     while first <= end:

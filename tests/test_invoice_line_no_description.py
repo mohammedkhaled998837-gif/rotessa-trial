@@ -37,6 +37,7 @@ def an_invoice_with_a_line(database: Database, *, description: str) -> None:
                 "total_cents": 3000,
                 "credited_cents": 0,
                 "retained_cents": 0,
+                "voided_on": None,
                 "created_at": CLOCK.now().isoformat(),
                 "updated_at": CLOCK.now().isoformat(),
             }

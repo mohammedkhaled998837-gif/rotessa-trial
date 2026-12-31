@@ -5,9 +5,8 @@ cost report says what each client costs in pay. Neither says what each client is
 which is the number a contract review starts from: the client who takes the most hours is
 not always the one who pays for the office.
 
-The figure is read from the invoice lines, so it is what the funder was actually asked for,
-with credits and disputes left to the money reports that own them. A client whose line was
-never written is not in the report at all rather than at zero.
+Invoice lines follow the care period. Later withdrawals, replacements and credits
+affect their own months. A credit with no single client remains unallocated.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from rotessa.store.database import Database
 
 @dataclass(frozen=True, slots=True)
 class ClientBilling:
-    """One client's lines on the invoices issued in the window."""
+    """One client's lines by month of care."""
 
     client_reference: str
     lines: int
@@ -53,7 +52,7 @@ class ClientBillingReport:
 
 
 def client_billing(database: Database, *, start: date, end: date) -> ClientBillingReport:
-    """What each client was billed for the invoices issued in the window."""
+    """What each client was billed by month of care."""
     if end < start:
         raise InputError(
             "the window ends before it starts",

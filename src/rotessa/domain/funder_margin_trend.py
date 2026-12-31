@@ -2,9 +2,8 @@
 What each contract made, month by month. The funder margin report gives one window per
 contract and the margin report gives the agency's own month. Neither shows a contract that
 was profitable last quarter and is not this one: the window averages the two together and
-the agency's month buries it in the other contracts. Billing is the invoice lines issued in
-the month and the pay is the care delivered in it, which are the two dates the other margin
-reports use, so a month here can be read against them.
+the agency's month buries it in the other contracts. The first bill belongs beside the care.
+Later corrections appear in the month they were posted.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import billing as billing_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -59,18 +57,17 @@ def funder_margin_trend(database: Database, *, start: date, end: date) -> Funder
         )
     billed: dict[tuple[str, date], int] = {}
     for month, funder, amount in billing_store.billed_by_funder_month(
-        database, start=start, end=end
+        database, start=start, end=end, by_care=True
     ):
         key = (funder, date(int(month[:4]), int(month[5:7]), 1))
         billed[key] = billed.get(key, 0) + amount
     pay: dict[tuple[str, date], int] = {}
     rates: dict[str, int] = {}
     references: dict[str, str] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        delivered = visit.minutes_delivered or 0
-        if delivered <= 0 or visit.carer_id is None:
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
+        delivered = movement.minutes
+        if delivered == 0 or visit.carer_id is None:
             continue
         reference = references.get(visit.client_id)
         if reference is None:
@@ -81,8 +78,8 @@ def funder_margin_trend(database: Database, *, start: date, end: date) -> Funder
         if rate is None:
             rate = carer_store.get(database, visit.carer_id).pay_rate_cents
             rates[visit.carer_id] = rate
-        key = (reference, visit.visit_date.replace(day=1))
-        pay[key] = pay.get(key, 0) + round(delivered * rate / 60)
+        key = (reference, movement.day_on.replace(day=1))
+        pay[key] = pay.get(key, 0) + movement.value_at(rate)
     rows = [
         FunderMonthMargin(
             funder_reference=funder,

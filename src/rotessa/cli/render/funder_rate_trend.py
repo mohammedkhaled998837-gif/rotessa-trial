@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.funder_rate_trend import FunderRateTrend
 
@@ -16,7 +16,7 @@ def funder_rate_trend_text(trend: FunderRateTrend) -> str:
         lambda row: [
             row.month_start.isoformat()[:7],
             row.funder_reference,
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.amount_cents),
             money(row.rate_cents),
         ],

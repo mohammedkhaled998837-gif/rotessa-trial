@@ -53,6 +53,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             actor=actor_from(args.actor),
             json_mode=args.json,
             stdout=sys.stdout,
+            report_heading=""
+            if getattr(args, "csv", False)
+            else getattr(args, "report_heading", ""),
         )
         try:
             handler = args.handler

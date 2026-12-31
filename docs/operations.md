@@ -719,6 +719,9 @@ rotessa report unfunded-share --from 2026-01-01 --to 2026-06-30
 
 Each funder's unfunded minutes against the care delivered to its clients in the window, with
 the share, the heaviest first. A funder with no delivered care in the window has no share.
+The first issued bill records minutes by month of care. A later void reverses them when
+posted, and a replacement adds its minutes on issue. The same dates apply to
+`rotessa report unfunded` and `rotessa report unfunded-cost`.
 
 Money a funder keeps back reads differently against a large contract and a small one:
 
@@ -913,8 +916,8 @@ rotessa report funder-margin --from 2026-01-01 --to 2026-06-30
 ```
 
 Each funder's billing against the pay of the care delivered to its clients, with the margin
-and its share, best first. Billing is read from the invoices issued in the window and the
-cost from the visits delivered in it, at each carer's own rate.
+and its share, best first. The first bill and the cost of visits use the month of care.
+Later corrections count when posted.
 
 What each client is worth is a different question from what they cost:
 
@@ -922,9 +925,8 @@ What each client is worth is a different question from what they cost:
 rotessa report client-billing --from 2026-01-01 --to 2026-06-30
 ```
 
-Each client's hours and money on the invoices issued in the window, with what an hour came
-to for them, largest first. The figures are the invoice lines, so a void invoice bills
-nothing and a client with no line is not in the report at all.
+Each client's billed hours, amount and effective hourly rate by month of care, largest
+first. Withdrawals and replacements adjust hours and money when posted. Credits adjust money.
 
 What a client's package actually consists of:
 
@@ -962,9 +964,10 @@ report can show it because there is no debt to age:
 rotessa report billing-hours --from 2026-01-01 --to 2026-12-31
 ```
 
-Minutes delivered in each month against the minutes claimed on the invoices issued in it,
-with the gap and its share. The two sides are read month by month because care happens in
-one month and is billed on the invoice that covers it, which may be issued later.
+The report compares delivered and billed minutes by month of care. A first invoice
+for March issued on 1 April counts against March's hours. The statement starts
+showing the debt on 1 April. Later voids and replacement bills count when posted.
+See [the report list](closed-period.md#reports-by-month-of-care).
 
 Days lost say how much absence there was; the rate says whose:
 
@@ -1966,9 +1969,8 @@ The concentration report asks this about a funder, and a funder is a contract: l
 negotiation. A client is a person, and losing one is quieter. A book where a tenth of the clients
 carry half the billing loses half its money one discharge at a time.
 
-The money is the invoice lines issued in the window, by the client they name, so the shares add up
-to what the window billed. The count of clients carrying half of it is printed beside the shares,
-because that number is the one a manager can act on.
+The shares compare clients' billed minutes and money by month of care. A later
+correction changes the shares in the month it is posted.
 
 ## What the invoices charged in tax
 
@@ -2023,9 +2025,10 @@ The invoice lag report says how long the agency takes to bill, month by month. A
 agency's own habit, and it hides the contract that is always late: one funder's invoices are built
 the day the period closes and another's wait three weeks, and the agency's average is neither.
 
-The lag runs from the day the period ends to the day the invoice was issued. That wait is money the
-agency has earned and not asked for, and the funder never sees it. A void invoice was never asked
-for, so it cannot say how long anything waited and is left out.
+Billing lag groups amounts by month of care. The wait runs from the end of the period
+to the actual issue date. A void or credit changes the amount when posted and adds no
+wait. A replacement has its own issue date and wait. The separate invoice lag report
+counts documents by issue date.
 
 ## The rate changes made in a window
 
@@ -2267,9 +2270,8 @@ The client billing report gives one window as a single figure per client. A wind
 for a client whose care is growing or shrinking: two clients can bill the same over a quarter with one
 of them climbing and the other falling away.
 
-The months are the months the invoices were issued in, which is when the funder was asked. A client
-with no billing in a month has no row for it rather than a zero, because the question is when the money
-came rather than how many months it did not.
+The first bill follows the month of care. Corrections appear in the month they
+are posted. A month with no activity has no row.
 
 ## How much of the rota a contract carried, month by month
 
@@ -2374,8 +2376,8 @@ The funder margin report gives one window per contract and the margin report giv
 month. Neither shows a contract that was profitable last quarter and is not this one: the window
 averages the two together and the agency's month buries it in the other contracts.
 
-Billing is the invoice lines issued in the month and the pay is the care delivered in it, which are
-the two dates the other margin reports use, so a month here can be read against them.
+The first bill and pay for delivered care share a care month. Later corrections appear
+in the months they were posted.
 
 ## What an hour of each carer's work cost, month by month
 
@@ -4722,6 +4724,26 @@ the funder will ask for: more than 15 minutes and more than a tenth short. Five
 minutes short is rounding and closes without a note, and a visit that ran over
 closes without ceremony.
 
+## Weekly caps and delivered minutes
+
+In the README example the first visit on 2 March was entered as 60 minutes.
+Check the visit ID against the signed sheet before making a correction on a live rota.
+
+```bash
+rotessa funder cap FUN-001 --from 2026-04-01 --funded-minutes 300
+visit_id=$(rotessa visit day --on 2026-03-02 --json | python -c 'import json, sys
+print(json.load(sys.stdin)[0]["id"])')
+rotessa visit correct "$visit_id" --minutes 55 --reason "Signed sheet shows 55 minutes"
+```
+
+The cap is five hours per client per week starting on 1 April. Use `--unlimited`
+in place of `--funded-minutes 300` to remove a cap from the chosen date.
+The March visit keeps its March terms.
+
+Only completed visits can be corrected. Supply the corrected total minutes and a reason.
+If an invoice or pay run covers the visit, withdraw it before correcting the visit,
+then rebuild it. Paid runs cannot be voided. The audit entry keeps both minute counts.
+
 ## Visits with no note
 
 ```bash
@@ -5123,6 +5145,7 @@ here, fails the build.
 ### funder
 
 - `rotessa funder add`
+- `rotessa funder cap`
 - `rotessa funder list`
 - `rotessa funder rate`
 - `rotessa funder rates`
@@ -5256,6 +5279,7 @@ here, fails the build.
 - `rotessa visit assign`
 - `rotessa visit cancel`
 - `rotessa visit complete`
+- `rotessa visit correct`
 - `rotessa visit day`
 - `rotessa visit miss`
 - `rotessa visit move`

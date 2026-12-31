@@ -37,6 +37,7 @@ def an_invoice(database: Database, *, invoice_id: str, state: InvoiceState) -> N
                 "total_cents": 0,
                 "credited_cents": 0,
                 "retained_cents": 0,
+                "voided_on": None,
                 "created_at": CLOCK.now().isoformat(),
                 "updated_at": CLOCK.now().isoformat(),
             }

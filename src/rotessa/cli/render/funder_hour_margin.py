@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.funder_hour_margin import FunderHourMargin
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def funder_hour_margin_text(report: FunderHourMargin) -> str:
@@ -20,7 +15,7 @@ def funder_hour_margin_text(report: FunderHourMargin) -> str:
         ["Contract", "Hours", "Billed", "Pay", "An hour"],
         lambda row: [
             row.funder_reference,
-            _hours(row.delivered_minutes),
+            signed_hours(row.delivered_minutes),
             "-" if row.billed_per_hour_cents is None else money(row.billed_per_hour_cents),
             "-" if row.paid_per_hour_cents is None else money(row.paid_per_hour_cents),
             "-" if row.margin_per_hour_cents is None else money(row.margin_per_hour_cents),
@@ -28,7 +23,7 @@ def funder_hour_margin_text(report: FunderHourMargin) -> str:
     )
     across = report.margin_per_hour_cents
     return (
-        f"{body}\n  {_hours(report.delivered_minutes)} hours across the contracts, "
+        f"{body}\n  {signed_hours(report.delivered_minutes)} hours across the contracts, "
         f"{'-' if across is None else money(across)} an hour across the window"
     )
 

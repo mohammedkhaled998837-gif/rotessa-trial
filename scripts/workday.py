@@ -48,6 +48,14 @@ def as_json(args: list[str]) -> object:
         return {}
 
 
+def as_record(args: list[str]) -> dict[str, object]:
+    result = as_json(args)
+    if isinstance(result, dict):
+        return result
+    FAILURES.append(f"{' '.join(args)}: expected a record")
+    return {}
+
+
 def money(cents: int) -> str:
     return f"{cents / 100:.2f}"
 
@@ -157,26 +165,28 @@ def main() -> int:
                 "2026-04-02",
             ]
         )
-        shown = as_json(["invoice", "show", number])
-        statement = as_json(
+        shown = as_record(["invoice", "show", number])
+        statement = as_record(
             ["funder", "statement", "FUN-001", "--from", "2026-03-01", "--to", "2026-03-31"]
         )
 
         # 55 minutes at 24.00 an hour, one visit, no tax, then a 6.00 credit.
         check("invoice total", "2200", str(shown.get("total_cents")))
         check("credit taken off", "1600", str(shown.get("due_cents")))
-        # The invoice is March's money and the credit is April's, so a March statement closes on
-        # the claim alone and an April statement closes on the claim less the credit.
-        april = as_json(
+        # No claim existed at the March close. The April 1 issue adds 22.00 and
+        # the April 2 credit takes off 6.00, leaving 16.00 at the April close.
+        april = as_record(
             ["funder", "statement", "FUN-001", "--from", "2026-04-01", "--to", "2026-04-30"]
         )
-        check("statement closing", "2200", str(statement.get("closing_cents")))
+        check("march closing", "0", str(statement.get("closing_cents")))
         check("april closing", "1600", str(april.get("closing_cents")))
 
         # The hours report has to agree with the invoice it just built: 55 minutes delivered in
-        # March and 55 minutes billed on a March invoice, whatever morning it was typed.
+        # March and 55 minutes billed for March, even though the issue was on April 1.
         hours = as_json(["report", "billing-hours", "--from", "2026-03-01", "--to", "2026-03-31"])
-        march = [row for row in hours if row["month"] == "2026-03"] if hours else []
+        march = (
+            [row for row in hours if row["month"] == "2026-03"] if isinstance(hours, list) else []
+        )
         check("march delivered", "55", str(march[0]["delivered_minutes"]) if march else "none")
         check("march billed", "55", str(march[0]["billed_minutes"]) if march else "none")
 

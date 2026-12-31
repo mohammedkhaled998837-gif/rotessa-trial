@@ -21,11 +21,12 @@ from rotessa.store.sql import records
 
 
 def billed_minutes_by_month(database: Database, *, start: date, end: date) -> dict[date, int]:
-    """Minutes claimed on issue and withdrawn on void."""
+    """Minutes by month of care, with later corrections on their posting dates."""
     rows = ledger.movements(
         database,
         start=start,
         end=end,
+        by_care=True,
         select="""
         SELECT month, sum(direction * i.minutes_billed) AS minutes
         FROM movements m JOIN invoices i ON i.id = m.invoice_id
@@ -33,6 +34,22 @@ def billed_minutes_by_month(database: Database, *, start: date, end: date) -> di
     """,
     )
     return {date.fromisoformat(row["month"] + "-01"): int(row["minutes"]) for row in rows}
+
+
+def unfunded_by_care(database: Database, *, start: date, end: date) -> list[Row]:
+    """Minutes beyond the cap on issued bills and their dated reversals."""
+    return ledger.movements(
+        database,
+        start=start,
+        end=end,
+        by_care=True,
+        select="""
+        SELECT m.day_on, m.number, m.funder, l.client_reference, m.direction * l.minutes AS minutes
+        FROM movements m JOIN invoice_lines l ON l.invoice_id = m.invoice_id
+        WHERE m.direction != 0 AND NOT l.funded AND l.minutes != 0
+        ORDER BY m.day_on, m.number, l.position
+        """,
+    )
 
 
 def _credit_tax(row: Row) -> int:
@@ -67,7 +84,7 @@ _CREDITS = """
 def _line_totals(
     database: Database, start: date, end: date, *, by_funder: bool = False
 ) -> dict[tuple[date, str], list[int]]:
-    """Signed line counts, minutes and pre-tax money by event month and party.
+    """Signed line counts, minutes and pre-tax money by month of care and party.
 
     A note has no client allocation. Only a single-client invoice identifies
     the client unambiguously. Never charge a whole note to every client.
@@ -77,6 +94,7 @@ def _line_totals(
         database,
         start=start,
         end=end,
+        by_care=True,
         select=f"""
         SELECT month, {party} AS party, sum(direction) AS lines,
                sum(direction * l.minutes) AS minutes, sum(direction * l.amount_cents) AS amount
@@ -168,14 +186,17 @@ def tax_by_month(
 
 
 def issued_by_funder(
-    database: Database, *, start: date, end: date, issues_only: bool = False
+    database: Database, *, start: date, end: date, issues_only: bool = False, by_care: bool = False
 ) -> list[tuple[str, date, date, int]]:
     """Signed billing by day. Only actual issues measure a wait to issue."""
     rows = ledger.movements(
         database,
         start=start,
         end=end,
-        select="""SELECT funder, period_end, day_on, billed FROM movements
+        by_care=by_care,
+        select="""SELECT funder, period_end,
+               CASE WHEN kind = 'invoice' THEN issued_on ELSE day_on END AS event_day, billed
+        FROM movements
         WHERE kind = 'invoice' OR (NOT ? AND kind IN ('credit', 'void'))
         ORDER BY day_on, funder, seq, number""",
         parameters=(issues_only,),
@@ -184,7 +205,7 @@ def issued_by_funder(
         (
             row["funder"],
             date.fromisoformat(row["period_end"]),
-            date.fromisoformat(row["day_on"]),
+            date.fromisoformat(row["event_day"]),
             int(row["billed"]),
         )
         for row in rows

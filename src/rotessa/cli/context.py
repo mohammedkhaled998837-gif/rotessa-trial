@@ -46,6 +46,7 @@ class CliContext:
     actor: str | None
     json_mode: bool
     stdout: TextIO
+    report_heading: str = ""
 
     def emit(self, payload: Any, text: str) -> None:
         """Write the machine form or the human form, never both."""
@@ -53,6 +54,8 @@ class CliContext:
             json.dump(payload, self.stdout, indent=2, sort_keys=True, default=str)
             self.stdout.write("\n")
         elif text:
+            if self.report_heading:
+                self.stdout.write(self.report_heading + "\n")
             self.stdout.write(text.rstrip("\n") + "\n")
 
     def require_actor(self) -> str:

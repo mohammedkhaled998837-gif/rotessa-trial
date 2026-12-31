@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
@@ -69,15 +68,14 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
         )
     funder_rates: dict[tuple[str, date], int] = {}
     counted: dict[str, list[int]] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
-        delivered = visit.minutes_delivered or 0
-        if delivered <= 0 or visit.carer_id is None:
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
+        delivered = movement.minutes
+        if delivered == 0 or visit.carer_id is None:
             continue
         running = counted.setdefault(visit.carer_id, [0, 0, 0])
         running[0] += delivered
-        running[1] += round(delivered * _funder_rate(database, funder_rates, visit) / 60)
+        running[1] += movement.value_at(_funder_rate(database, funder_rates, visit))
     rows: list[CarerMargin] = []
     for carer_id, (minutes, billed, _) in counted.items():
         carer = carer_store.get(database, carer_id)

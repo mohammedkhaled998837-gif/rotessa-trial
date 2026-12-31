@@ -122,10 +122,12 @@ class MarginMonth:
 
 
 def margin_by_month(database: Database, *, start: date, end: date) -> list[MarginMonth]:
-    """Dated revenue against the pay runs for each month."""
+    """Billing against pay by month of care, with corrections on their own dates."""
     _check_window(start, end)
     revenue: dict[date, int] = {}
-    for key, _, amount in billing_store.billed_by_funder_month(database, start=start, end=end):
+    for key, _, amount in billing_store.billed_by_funder_month(
+        database, start=start, end=end, by_care=True
+    ):
         month = date.fromisoformat(key + "-01")
         revenue[month] = revenue.get(month, 0) + amount
     cost: dict[date, int] = {}

@@ -5,9 +5,7 @@ makes the day of the last change a fact worth asking about, and it is the one no
 A contract that has paid the same hour for two years is a contract nobody has been back to, and
 a carer on the same pay for as long is a conversation nobody has had.
 
-The money is what the rate carried in the window: the billing issued against a contract, and
-the pay of the care a carer delivered. Read against the age of the rate it says which of the
-two is worth opening first, because a stale rate on a small contract is a small problem.
+Read the money by month of care. Later billing corrections follow their own dates.
 """
 
 from __future__ import annotations
@@ -16,7 +14,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import billing as billing_store
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -94,7 +91,7 @@ def rate_ageing(database: Database, *, start: date, end: date, side: str = "fund
 
 def funder_rate_ageing(database: Database, *, start: date, end: date) -> RateAgeing:
     """What each contract pays an hour, how long that rate has stood and what it billed."""
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end))
+    billed = dict(billing_store.billed_by_funder(database, start=start, end=end, by_care=True))
     changed = rate_store.last_change_by(database, rate_store.FUNDER_SCHEDULE)
     rows = [
         StaleRate(
@@ -118,12 +115,11 @@ def funder_rate_ageing(database: Database, *, start: date, end: date) -> RateAge
 def carer_rate_ageing(database: Database, *, start: date, end: date) -> RateAgeing:
     """What each carer earns an hour, how long that rate has stood and the pay it carried."""
     minutes: dict[str, int] = {}
-    for visit in visit_store.between(
-        database, start=start, end=end, states=(VisitState.COMPLETED,)
-    ):
+    for movement in visit_store.care_movements(database, start=start, end=end):
+        visit = movement.visit
         if visit.carer_id is None:
             continue
-        minutes[visit.carer_id] = minutes.get(visit.carer_id, 0) + (visit.minutes_delivered or 0)
+        minutes[visit.carer_id] = minutes.get(visit.carer_id, 0) + movement.minutes
     changed = rate_store.last_change_by(database, rate_store.CARER_SCHEDULE)
     rows: list[StaleRate] = []
     for carer in carer_store.list_carers(database):

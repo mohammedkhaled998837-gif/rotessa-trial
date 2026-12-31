@@ -276,7 +276,17 @@ def test_a_rejected_argument_puts_the_claim_back_and_chasing_resumes(
         "2026-03-20",
     )
 
-    ok(capsys, "invoice", "settle", disputed["dispute"]["id"], "--outcome", "rejected")
+    ok(
+        capsys,
+        "invoice",
+        "settle",
+        disputed["dispute"]["id"],
+        "--outcome",
+        "rejected",
+        "--on",
+        "2026-04-19",
+    )
+    assert report(capsys, "report", "ageing", "--as-of", "2026-04-18")["overdue_cents"] == 1_500
 
     assert ok(capsys, "invoice", "show", number)["disputed_cents"] == 0
     ageing = report(capsys, "report", "ageing", "--as-of", "2026-04-20")

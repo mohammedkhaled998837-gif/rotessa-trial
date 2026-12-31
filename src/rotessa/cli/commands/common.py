@@ -59,6 +59,38 @@ def emit_listing(
     return status
 
 
+# Keep the heading and both levels of command help on the same date basis.
+_CARE_REPORTS = {
+    "billing-hours",
+    "billing-lag",
+    "carer-margin",
+    "client-billing",
+    "client-billing-trend",
+    "client-concentration",
+    "client-hour-margin",
+    "client-margin",
+    "client-margin-trend",
+    "client-rate-trend",
+    "funder-hour-margin",
+    "funder-margin",
+    "funder-margin-trend",
+    "funder-rate-trend",
+    "margin",
+    "margin-per-hour",
+    "pay-per-delivered-hour",
+    "rate-ageing",
+    "rate-drift",
+    "rate-gap",
+    "task-margin",
+    "unbilled-care",
+    "unfunded",
+    "unfunded-cost",
+    "unfunded-share",
+    "unit-cost",
+    "visit-value",
+}
+
+
 def add_window(
     actions: argparse._SubParsersAction[argparse.ArgumentParser],
     name: str,
@@ -70,7 +102,14 @@ def add_window(
     Every report and every rota sweep takes the same two dates, so they are
     declared in one place and the commands differ only in what they do.
     """
-    parser = actions.add_parser(name, help=help_text)
+    if name in _CARE_REPORTS:
+        help_text = help_text.removesuffix(", month by month") + " by month of care"
+        parser = actions.add_parser(name, help=help_text, description=help_text)
+        parser.set_defaults(
+            report_heading=name.replace("-", " ").capitalize() + " by month of care"
+        )
+    else:
+        parser = actions.add_parser(name, help=help_text)
     parser.add_argument("--from", dest="start", required=True, type=iso_date)
     parser.add_argument("--to", dest="end", required=True, type=iso_date)
     add_json(parser)

@@ -11,7 +11,7 @@ def billing_lag_text(report: BillingLag) -> str:
     """Each contract's invoices, the middle wait and the longest."""
     body = listing(
         report.rows,
-        "No invoices were issued in the window.",
+        "No billing in the window.",
         ["Contract", "Invoices", "Median", "Worst", "Billed"],
         lambda row: [
             row.funder_reference,
