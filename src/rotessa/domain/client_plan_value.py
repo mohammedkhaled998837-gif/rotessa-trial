@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store import rates as rate_store
@@ -35,7 +36,7 @@ class ClientPlanValue:
     @property
     def weekly_value_cents(self) -> int:
         """What a week of this plan is worth at the contract's rate."""
-        return round(self.weekly_minutes * self.hourly_rate_cents / 60)
+        return round_half_away(self.weekly_minutes * self.hourly_rate_cents, 60)
 
 
 @dataclass(frozen=True, slots=True)

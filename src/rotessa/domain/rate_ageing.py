@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
@@ -137,7 +138,7 @@ def carer_rate_ageing(database: Database, *, start: date, end: date) -> RateAgei
                 name=carer.name,
                 rate_cents=rate,
                 last_changed_on=changed.get(carer.id),
-                money_in_window_cents=round(delivered * rate / 60),
+                money_in_window_cents=round_half_away(delivered * rate, 60),
             )
         )
     return RateAgeing(side="carer", as_of=end, rows=_stalest_first(rows, as_of=end))

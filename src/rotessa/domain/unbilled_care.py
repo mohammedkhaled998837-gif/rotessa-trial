@@ -18,7 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store import billing_reports
 from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
@@ -66,10 +68,15 @@ def unbilled_care(database: Database, *, start: date, end: date) -> UnbilledCare
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
+    rates = DayRates(database)
     delivered: dict[str, int] = {}
+    worth: dict[str, int] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
-        delivered[visit.client_id] = delivered.get(visit.client_id, 0) + (movement.minutes)
+        delivered[visit.client_id] = delivered.get(visit.client_id, 0) + movement.minutes
+        worth[visit.client_id] = worth.get(visit.client_id, 0) + movement.minutes * rates.contract(
+            visit.client_id, visit.visit_date
+        )
     billed = {
         str(row["client"]): int(str(row["minutes"]))
         for row in billing_reports.billed_lines_by_client(database, start=start, end=end)
@@ -82,14 +89,16 @@ def unbilled_care(database: Database, *, start: date, end: date) -> UnbilledCare
         charged = billed.get(client.reference, 0)
         if care <= charged:
             continue
-        rate = party_store.get_funder(database, client.funder_id).hourly_rate_cents
+        # The lines name minutes and not days, so the open part takes the window's average rate.
         rows.append(
             UnbilledClient(
                 client_reference=client.reference,
                 client_name=client.name,
                 delivered_minutes=care,
                 billed_minutes=charged,
-                unbilled_value_cents=round((care - charged) * rate / 60),
+                unbilled_value_cents=round_half_away(
+                    (care - charged) * worth[client.id], care * 60
+                ),
             )
         )
     return UnbilledCare(

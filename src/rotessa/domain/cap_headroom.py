@@ -14,8 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
+from rotessa.store import rates as rate_store
 from rotessa.store.database import Database
 
 #: Every contract and every client is read: a contract with no plan is exactly what this asks
@@ -54,7 +56,7 @@ class ContractHeadroom:
         headroom = self.headroom_minutes
         if headroom is None:
             return None
-        return round(headroom * self.hourly_rate_cents / 60)
+        return round_half_away(headroom * self.hourly_rate_cents, 60)
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +103,13 @@ def cap_headroom(database: Database, *, as_of: date) -> CapHeadroom:
         ContractHeadroom(
             funder_reference=funder.reference,
             funder_name=funder.name,
-            hourly_rate_cents=funder.hourly_rate_cents,
+            hourly_rate_cents=rate_store.rate_on(
+                database,
+                rate_store.FUNDER_SCHEDULE,
+                funder.id,
+                as_of,
+                fallback_cents=funder.hourly_rate_cents,
+            ),
             funded_minutes_per_week=funder.funded_minutes_per_week,
             planned_minutes_per_week=minutes.get(funder.id, 0),
             clients=clients.get(funder.id, 0),

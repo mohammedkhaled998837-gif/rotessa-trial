@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
+from rotessa.domain.funding import charge_for
 from rotessa.errors import InputError
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
@@ -58,7 +60,8 @@ def plan_endings(database: Database, *, start: date, end: date) -> PlanEndings:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    clients: dict[str, tuple[str, str, int]] = {}
+    rates = DayRates(database)
+    clients: dict[str, tuple[str, str]] = {}
     rows: list[PlanEnding] = []
     for plan in plan_store.ending_between(database, start=start, end=end):
         if plan.ends_on is None:
@@ -66,8 +69,7 @@ def plan_endings(database: Database, *, start: date, end: date) -> PlanEndings:
         known = clients.get(plan.client_id)
         if known is None:
             client = party_store.get_client(database, plan.client_id)
-            rate = party_store.get_funder(database, client.funder_id).hourly_rate_cents
-            known = (client.reference, client.name, rate)
+            known = (client.reference, client.name)
             clients[plan.client_id] = known
         minutes = plan_store.planned_minutes_per_week(database, plan.id)
         rows.append(
@@ -77,7 +79,9 @@ def plan_endings(database: Database, *, start: date, end: date) -> PlanEndings:
                 version=plan.version,
                 ends_on=plan.ends_on,
                 weekly_minutes=minutes,
-                weekly_value_cents=round(minutes * known[2] / 60),
+                weekly_value_cents=charge_for(
+                    minutes, rates.contract(plan.client_id, plan.ends_on)
+                ),
             )
         )
     return PlanEndings(

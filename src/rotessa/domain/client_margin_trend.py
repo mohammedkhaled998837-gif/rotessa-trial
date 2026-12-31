@@ -13,10 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
 from rotessa.store import billing_reports
 from rotessa.store import care as care_store
-from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
 
@@ -74,7 +74,7 @@ def client_margin_trend(database: Database, *, start: date, end: date) -> Client
     ):
         billed[(month, client)] = billed.get((month, client), 0) + amount
     pay: dict[tuple[date, str], int] = {}
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
     references: dict[str, str] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -85,12 +85,8 @@ def client_margin_trend(database: Database, *, start: date, end: date) -> Client
         if reference is None:
             reference = party_store.get_client(database, visit.client_id).reference
             references[visit.client_id] = reference
-        rate = rates.get(visit.carer_id)
-        if rate is None:
-            rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-            rates[visit.carer_id] = rate
         key = (movement.day_on.replace(day=1), reference)
-        pay[key] = pay.get(key, 0) + movement.value_at(rate)
+        pay[key] = pay.get(key, 0) + movement.value_at(rates.pay(visit.carer_id, visit.visit_date))
     rows = [
         ClientMarginMonth(
             month_start=month,

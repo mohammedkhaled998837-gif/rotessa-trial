@@ -11,10 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
-from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
 
@@ -62,7 +62,7 @@ def funder_margin_trend(database: Database, *, start: date, end: date) -> Funder
         key = (funder, date(int(month[:4]), int(month[5:7]), 1))
         billed[key] = billed.get(key, 0) + amount
     pay: dict[tuple[str, date], int] = {}
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
     references: dict[str, str] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -74,12 +74,8 @@ def funder_margin_trend(database: Database, *, start: date, end: date) -> Funder
             client = party_store.get_client(database, visit.client_id)
             reference = party_store.get_funder(database, client.funder_id).reference
             references[visit.client_id] = reference
-        rate = rates.get(visit.carer_id)
-        if rate is None:
-            rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-            rates[visit.carer_id] = rate
         key = (reference, movement.day_on.replace(day=1))
-        pay[key] = pay.get(key, 0) + movement.value_at(rate)
+        pay[key] = pay.get(key, 0) + movement.value_at(rates.pay(visit.carer_id, visit.visit_date))
     rows = [
         FunderMonthMargin(
             funder_reference=funder,

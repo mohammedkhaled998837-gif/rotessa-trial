@@ -16,8 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.domain.unit_cost import unit_cost
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
@@ -72,7 +74,8 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
         )
     cost_per_hour = unit_cost(database, start=start, end=end).cost_per_hour_cents
     minutes: dict[str, int] = {}
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
+    worth: dict[str, int] = {}
     clients: dict[str, str] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -82,18 +85,20 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
             funder = party_store.get_funder(database, client.funder_id)
             reference = funder.reference
             clients[visit.client_id] = reference
-            rates[reference] = funder.hourly_rate_cents
         minutes[reference] = minutes.get(reference, 0) + movement.minutes
+        rate = rates.contract(visit.client_id, visit.visit_date)
+        worth[reference] = worth.get(reference, 0) + movement.minutes * rate
     funders = tuple(
         sorted(
             (
                 FunderRate(
                     funder_reference=reference,
-                    hourly_rate_cents=rates[reference],
+                    hourly_rate_cents=round_half_away(worth[reference], delivered),
                     minutes_delivered=delivered,
                     cost_per_hour_cents=cost_per_hour,
                 )
                 for reference, delivered in minutes.items()
+                if delivered > 0
             ),
             key=lambda funder: (funder.gap_cents, funder.funder_reference),
         )

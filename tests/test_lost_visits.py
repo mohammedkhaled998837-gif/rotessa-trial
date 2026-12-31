@@ -27,7 +27,7 @@ def test_a_missed_visit_is_priced_at_the_funder_rate(database: Database, seeded:
     report = lost_visits.lost_visits(database, start=date(2026, 3, 1), end=date(2026, 3, 31))
 
     row = report.clients[0]
-    assert (row.missed_visits, row.missed_minutes, row.rate_cents) == (1, 60, 2_400)
+    assert (row.missed_visits, row.missed_minutes) == (1, 60)
     assert row.value_cents == 2_400
     assert report.value_cents == 2_400
 

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -123,4 +124,4 @@ def _value_of(database: Database, rates: dict[tuple[str, date], int], visit: Vis
             fallback_cents=funder.hourly_rate_cents,
         )
         rates[key] = rate
-    return round(visit.duration_minutes * rate / 60)
+    return round_half_away(visit.duration_minutes * rate, 60)

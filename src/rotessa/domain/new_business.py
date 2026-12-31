@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store import rates as rate_store
@@ -92,7 +93,7 @@ def new_business(database: Database, *, start: date, end: date) -> NewBusiness:
                 funder_reference=funder.reference,
                 starts_on=plan.starts_on,
                 weekly_minutes=minutes,
-                weekly_value_cents=round(minutes * rate / 60),
+                weekly_value_cents=round_half_away(minutes * rate, 60),
             )
         )
     return NewBusiness(

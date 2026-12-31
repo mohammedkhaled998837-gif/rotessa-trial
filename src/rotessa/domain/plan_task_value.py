@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store import rates as rate_store
@@ -74,7 +75,7 @@ def plan_task_value(database: Database, *, as_of: date) -> PlanTaskValue:
             rates[client_id] = rate
         key = task.strip() or "unspecified"
         minutes[key] = minutes.get(key, 0) + planned
-        value[key] = value.get(key, 0) + round(planned * rate / 60)
+        value[key] = value.get(key, 0) + round_half_away(planned * rate, 60)
         clients.setdefault(key, set()).add(client_id)
     rows = [
         TaskValue(

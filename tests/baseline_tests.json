@@ -264,6 +264,7 @@
     "test_pack.py": 14,
     "test_paid_invoice_correction.py": 5,
     "test_parser_registry.py": 3,
+    "test_past_care_rates.py": 7,
     "test_patterns.py": 10,
     "test_pause_days.py": 5,
     "test_pause_visit_guard.py": 2,
@@ -455,5 +456,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2940
+  "total": 2947
 }

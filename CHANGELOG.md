@@ -6,6 +6,17 @@ All notable changes to Rotessa are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.137.1] - 2026-12-31
+
+### Fixed
+
+- After a pay rise or a new contract rate, sixteen reports went on pricing care at the rate the
+  carer or contract was set up with. Care is now priced at the rate of its own day, as the invoice
+  and the pay run already did: carer, client, funder and task margins and their trends, client,
+  task and travel cost, visit value, unbilled care, overruns, lost visits, plan endings, the rate
+  gap and the cap headroom.
+- Reports round half a cent the way invoices and pay runs do.
+
 ## [0.137.0] - 2026-12-31
 
 ### Added

@@ -14,10 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
 from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
-from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
 
@@ -74,7 +74,7 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
     billed = dict(billing_store.billed_by_funder(database, start=start, end=end, by_care=True))
     pay: dict[str, int] = {}
     minutes: dict[str, int] = {}
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
     funder_of: dict[str, str] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -86,11 +86,9 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
             client = party_store.get_client(database, visit.client_id)
             reference = party_store.get_funder(database, client.funder_id).reference
             funder_of[visit.client_id] = reference
-        rate = rates.get(visit.carer_id)
-        if rate is None:
-            rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-            rates[visit.carer_id] = rate
-        pay[reference] = pay.get(reference, 0) + movement.value_at(rate)
+        pay[reference] = pay.get(reference, 0) + movement.value_at(
+            rates.pay(visit.carer_id, visit.visit_date)
+        )
         minutes[reference] = minutes.get(reference, 0) + delivered
     rows = [
         FunderMargin(

@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
 from rotessa.store.database import Database
@@ -39,7 +40,7 @@ class ContractTerms:
         """What a full funded week is worth, or None when the contract funds no fixed week."""
         if self.funded_minutes_per_week is None:
             return None
-        return round(self.funded_minutes_per_week * self.hourly_rate_cents / 60)
+        return round_half_away(self.funded_minutes_per_week * self.hourly_rate_cents, 60)
 
 
 @dataclass(frozen=True, slots=True)

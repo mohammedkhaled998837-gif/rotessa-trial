@@ -15,11 +15,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
+from rotessa.domain.funding import charge_for
 from rotessa.domain.visit_lengths import BANDS, band_of
 from rotessa.errors import InputError
 from rotessa.specs.enums import VisitState
-from rotessa.store import carers as carer_store
-from rotessa.store import parties as party_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
@@ -69,28 +69,18 @@ def visit_value(database: Database, *, start: date, end: date) -> VisitValueRepo
             context={"field": "to", "value": end.isoformat()},
         )
     counted: dict[str, list[int]] = {label: [0, 0, 0, 0] for label, _, _ in BANDS}
-    carer_rates: dict[str, int] = {}
-    client_funders: dict[str, int] = {}
+    rates = DayRates(database)
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)
     ):
         entry = counted[band_of(visit.duration_minutes)]
         entry[0] += 1
         entry[1] += visit.duration_minutes
-        funder_rate = client_funders.get(visit.client_id)
-        if funder_rate is None:
-            client = party_store.get_client(database, visit.client_id)
-            funder_rate = party_store.get_funder(database, client.funder_id).hourly_rate_cents
-            client_funders[visit.client_id] = funder_rate
-        carer_rate = 0
+        contract = rates.contract(visit.client_id, visit.visit_date)
+        entry[2] += charge_for(visit.duration_minutes, contract)
         if visit.carer_id is not None:
-            known = carer_rates.get(visit.carer_id)
-            if known is None:
-                known = carer_store.get(database, visit.carer_id).pay_rate_cents
-                carer_rates[visit.carer_id] = known
-            carer_rate = known
-        entry[2] += round(visit.duration_minutes * funder_rate / 60)
-        entry[3] += round(visit.duration_minutes * carer_rate / 60)
+            pay = rates.pay(visit.carer_id, visit.visit_date)
+            entry[3] += charge_for(visit.duration_minutes, pay)
     return VisitValueReport(
         bands=tuple(
             BandValue(

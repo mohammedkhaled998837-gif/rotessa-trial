@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store import rates as rate_store
@@ -83,7 +84,7 @@ def funder_clients(database: Database, *, as_of: date) -> FunderClients:
                 funder_name=funder.name,
                 clients=counted.get(funder.id, 0),
                 weekly_minutes=week,
-                weekly_value_cents=round(week * rate / 60),
+                weekly_value_cents=round_half_away(week * rate, 60),
             )
         )
     return FunderClients(

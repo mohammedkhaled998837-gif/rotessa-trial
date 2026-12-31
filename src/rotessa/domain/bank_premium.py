@@ -16,6 +16,7 @@ from datetime import date
 
 from rotessa.domain.pay_mix import pay_mix
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store.database import Database
 
 
@@ -58,7 +59,7 @@ class PremiumMonth:
         premium = self.premium_cents
         if premium is None:
             return 0
-        return round(self.bank_minutes * premium / 60)
+        return round_half_away(self.bank_minutes * premium, 60)
 
 
 @dataclass(frozen=True, slots=True)

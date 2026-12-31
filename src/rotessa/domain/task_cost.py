@@ -13,9 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
+from rotessa.domain.funding import charge_for
 from rotessa.errors import InputError
 from rotessa.specs.enums import VisitState
-from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
@@ -65,7 +66,7 @@ def task_costs(database: Database, *, start: date, end: date) -> TaskCosts:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)
@@ -78,11 +79,7 @@ def task_costs(database: Database, *, start: date, end: date) -> TaskCosts:
         running[0] += 1
         running[1] += delivered
         if visit.carer_id is not None:
-            rate = rates.get(visit.carer_id)
-            if rate is None:
-                rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-                rates[visit.carer_id] = rate
-            running[2] += round(delivered * rate / 60)
+            running[2] += charge_for(delivered, rates.pay(visit.carer_id, visit.visit_date))
     rows = [
         TaskCost(task=task, visits=visits, delivered_minutes=minutes, pay_cents=pay)
         for task, (visits, minutes, pay) in counted.items()

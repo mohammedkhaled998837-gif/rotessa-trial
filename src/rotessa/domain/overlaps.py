@@ -17,6 +17,7 @@ from datetime import date
 from itertools import pairwise
 
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -115,7 +116,7 @@ def overlaps(database: Database, *, start: date, end: date) -> Overlaps:
                     second_client=_client(database, clients, second.client_id),
                     second_window=_window(second),
                     minutes=minutes,
-                    pay_cents=round(minutes * rate / 60),
+                    pay_cents=round_half_away(minutes * rate, 60),
                 )
             )
     return Overlaps(

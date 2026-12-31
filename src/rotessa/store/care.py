@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import visits
 from rotessa.store.database import Database
 from rotessa.store.deliveries import EDITS
@@ -30,7 +31,9 @@ class CareMovement:
 
     def value_at(self, hourly_cents: int) -> int:
         """Reverse the original rounded value before pricing the corrected minutes."""
-        return round(self.after * hourly_cents / 60) - round(self.before * hourly_cents / 60)
+        return round_half_away(self.after * hourly_cents, 60) - round_half_away(
+            self.before * hourly_cents, 60
+        )
 
 
 def care_movements(database: Database, *, start: date, end: date) -> list[CareMovement]:

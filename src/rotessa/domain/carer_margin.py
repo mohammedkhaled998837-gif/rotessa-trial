@@ -13,13 +13,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
-from rotessa.store import parties as party_store
-from rotessa.store import rates as rate_store
 from rotessa.store.database import Database
-from rotessa.store.records import Visit
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +65,7 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    funder_rates: dict[tuple[str, date], int] = {}
+    rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -75,9 +74,10 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
             continue
         running = counted.setdefault(visit.carer_id, [0, 0, 0])
         running[0] += delivered
-        running[1] += movement.value_at(_funder_rate(database, funder_rates, visit))
+        running[1] += movement.value_at(rates.contract(visit.client_id, visit.visit_date))
+        running[2] += delivered * rates.pay(visit.carer_id, visit.visit_date)
     rows: list[CarerMargin] = []
-    for carer_id, (minutes, billed, _) in counted.items():
+    for carer_id, (minutes, billed, pay) in counted.items():
         carer = carer_store.get(database, carer_id)
         rows.append(
             CarerMargin(
@@ -85,7 +85,7 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
                 carer_name=carer.name,
                 delivered_minutes=minutes,
                 billed_cents=billed,
-                pay_cents=round(minutes * carer.pay_rate_cents / 60),
+                pay_cents=round_half_away(pay, 60),
             )
         )
     return CarerMargins(
@@ -100,21 +100,3 @@ def carer_margins(database: Database, *, start: date, end: date) -> CarerMargins
             )
         )
     )
-
-
-def _funder_rate(database: Database, known: dict[tuple[str, date], int], visit: Visit) -> int:
-    """The rate the client's contract pays on the visit's day, read once per client and day."""
-    key = (visit.client_id, visit.visit_date)
-    rate = known.get(key)
-    if rate is None:
-        client = party_store.get_client(database, visit.client_id)
-        funder = party_store.get_funder(database, client.funder_id)
-        rate = rate_store.rate_on(
-            database,
-            rate_store.FUNDER_SCHEDULE,
-            funder.id,
-            visit.visit_date,
-            fallback_cents=funder.hourly_rate_cents,
-        )
-        known[key] = rate
-    return rate

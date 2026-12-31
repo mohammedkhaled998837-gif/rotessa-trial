@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store import rates as rate_store
@@ -76,7 +77,7 @@ def plan_review_value(database: Database, *, as_of: date) -> PlanReviewValue:
                 review_due_on=plan.review_due_on,
                 days_late=(as_of - plan.review_due_on).days,
                 weekly_minutes=minutes,
-                weekly_value_cents=round(minutes * rate / 60),
+                weekly_value_cents=round_half_away(minutes * rate, 60),
             )
         )
     return PlanReviewValue(

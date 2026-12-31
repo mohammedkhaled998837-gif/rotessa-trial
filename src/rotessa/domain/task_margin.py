@@ -14,13 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
 from rotessa.store import care as care_store
-from rotessa.store import carers as carer_store
-from rotessa.store import parties as party_store
-from rotessa.store import rates as rate_store
 from rotessa.store.database import Database
-from rotessa.store.records import Visit
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +59,7 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    carer_rates: dict[str, int] = {}
-    client_rates: dict[tuple[str, date], int] = {}
+    rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         visit = movement.visit
@@ -74,12 +70,8 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
         running = counted.setdefault(task, [0, 0, 0])
         running[0] += delivered
         if visit.carer_id is not None:
-            rate = carer_rates.get(visit.carer_id)
-            if rate is None:
-                rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-                carer_rates[visit.carer_id] = rate
-            running[2] += movement.value_at(rate)
-        running[1] += movement.value_at(_funder_rate(database, client_rates, visit))
+            running[2] += movement.value_at(rates.pay(visit.carer_id, visit.visit_date))
+        running[1] += movement.value_at(rates.contract(visit.client_id, visit.visit_date))
     rows = [
         TaskMargin(
             task=task,
@@ -101,21 +93,3 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
             )
         )
     )
-
-
-def _funder_rate(database: Database, known: dict[tuple[str, date], int], visit: Visit) -> int:
-    """The rate the client's contract pays on the visit's day, read once per client and day."""
-    key = (visit.client_id, visit.visit_date)
-    rate = known.get(key)
-    if rate is None:
-        client = party_store.get_client(database, visit.client_id)
-        funder = party_store.get_funder(database, client.funder_id)
-        rate = rate_store.rate_on(
-            database,
-            rate_store.FUNDER_SCHEDULE,
-            funder.id,
-            visit.visit_date,
-            fallback_cents=funder.hourly_rate_cents,
-        )
-        known[key] = rate
-    return rate

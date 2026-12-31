@@ -16,9 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
+from rotessa.domain.funding import charge_for
 from rotessa.errors import InputError
 from rotessa.specs.enums import VisitState
-from rotessa.store import carers as carer_store
 from rotessa.store import parties as client_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -70,7 +71,7 @@ def client_cost(database: Database, *, start: date, end: date) -> ClientCostRepo
         )
     minutes: dict[str, int] = {}
     cost: dict[str, int] = {}
-    rates: dict[str, int] = {}
+    rates = DayRates(database)
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)
     ):
@@ -79,11 +80,8 @@ def client_cost(database: Database, *, start: date, end: date) -> ClientCostRepo
             continue
         minutes[visit.client_id] = minutes.get(visit.client_id, 0) + delivered
         if visit.carer_id is not None:
-            rate = rates.get(visit.carer_id)
-            if rate is None:
-                rate = carer_store.get(database, visit.carer_id).pay_rate_cents
-                rates[visit.carer_id] = rate
-            cost[visit.client_id] = cost.get(visit.client_id, 0) + round(delivered * rate / 60)
+            rate = rates.pay(visit.carer_id, visit.visit_date)
+            cost[visit.client_id] = cost.get(visit.client_id, 0) + charge_for(delivered, rate)
     rows: list[ClientCost] = []
     for client_id, delivered in minutes.items():
         client = client_store.get_client(database, client_id)

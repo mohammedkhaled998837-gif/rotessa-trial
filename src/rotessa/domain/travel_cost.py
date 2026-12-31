@@ -16,7 +16,9 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -40,12 +42,7 @@ class CarerTravel:
     days: int
     visits: int
     gap_minutes: int
-    rate_cents: int
-
-    @property
-    def cost_cents(self) -> int:
-        """What the time between visits cost at the carer's rate."""
-        return round(self.gap_minutes * self.rate_cents / 60)
+    cost_cents: int
 
     @property
     def gap_a_day_minutes(self) -> int:
@@ -83,15 +80,19 @@ def travel_cost(database: Database, *, start: date, end: date) -> TravelCostRepo
         days.setdefault((visit.carer_id, visit.visit_date), []).append(
             (visit.window_start_minute, visit.window_end_minute)
         )
+    rates = DayRates(database)
     counted: dict[str, list[int]] = {}
-    for (carer_id, _), windows in days.items():
-        entry = counted.setdefault(carer_id, [0, 0, 0])
+    for (carer_id, day_on), windows in days.items():
+        entry = counted.setdefault(carer_id, [0, 0, 0, 0])
+        between = 0
         entry[0] += 1
         entry[1] += len(windows)
         for (_, ends_at), (starts_at, _) in pairwise(sorted(windows)):
-            entry[2] += max(starts_at - ends_at, 0)
+            between += max(starts_at - ends_at, 0)
+        entry[2] += between
+        entry[3] += between * rates.pay(carer_id, day_on)
     rows: list[CarerTravel] = []
-    for carer_id, (worked, visits, gap) in counted.items():
+    for carer_id, (worked, visits, gap, cost) in counted.items():
         carer = carer_store.get(database, carer_id)
         rows.append(
             CarerTravel(
@@ -100,7 +101,7 @@ def travel_cost(database: Database, *, start: date, end: date) -> TravelCostRepo
                 days=worked,
                 visits=visits,
                 gap_minutes=gap,
-                rate_cents=carer.pay_rate_cents,
+                cost_cents=round_half_away(cost, 60),
             )
         )
     return TravelCostReport(

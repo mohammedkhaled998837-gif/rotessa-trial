@@ -16,8 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.day_rates import DayRates
 from rotessa.domain.visits import SHORTFALL_GRACE_MINUTES
 from rotessa.errors import InputError
+from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import parties as party_store
 from rotessa.store import visits as visit_store
@@ -36,14 +38,9 @@ class ClientOverruns:
 
     client_reference: str
     client_name: str
-    rate_cents: int
+    value_cents: int
     visits: int
     extra_minutes: int
-
-    @property
-    def value_cents(self) -> int:
-        """What the extra minutes would have billed at the funder's hourly rate."""
-        return round(self.extra_minutes * self.rate_cents / 60)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +69,7 @@ def visit_overruns(database: Database, *, start: date, end: date) -> OverrunRepo
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
+    rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)
@@ -79,18 +77,19 @@ def visit_overruns(database: Database, *, start: date, end: date) -> OverrunRepo
         delivered = visit.minutes_delivered
         if delivered is None or not overrun_is_material(visit.duration_minutes, delivered):
             continue
-        entry = counted.setdefault(visit.client_id, [0, 0])
+        entry = counted.setdefault(visit.client_id, [0, 0, 0])
         entry[0] += 1
-        entry[1] += delivered - visit.duration_minutes
+        extra = delivered - visit.duration_minutes
+        entry[1] += extra
+        entry[2] += extra * rates.contract(visit.client_id, visit.visit_date)
     rows: list[ClientOverruns] = []
-    for client_id, (visits, extra) in counted.items():
+    for client_id, (visits, extra, worth) in counted.items():
         client = party_store.get_client(database, client_id)
-        funder = party_store.get_funder(database, client.funder_id)
         rows.append(
             ClientOverruns(
                 client_reference=client.reference,
                 client_name=client.name,
-                rate_cents=funder.hourly_rate_cents,
+                value_cents=round_half_away(worth, 60),
                 visits=visits,
                 extra_minutes=extra,
             )
