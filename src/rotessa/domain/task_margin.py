@@ -9,7 +9,7 @@ minutes at the carer's rate, so the two sides are the same care read twice rathe
 measures.
 
 All of that care is valued at the contract rate, the part above the funded hours included, so the
-figure is above the margin on the bills whenever a cap was passed. The report says by how many hours.
+figure is above the margin on the bills whenever a cap was passed. The report says by how much.
 """
 
 from __future__ import annotations
