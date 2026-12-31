@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.client_pauses import PauseBook
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def client_pauses_text(report: PauseBook) -> str:
@@ -24,7 +19,7 @@ def client_pauses_text(report: PauseBook) -> str:
             str(row.days),
             f"{row.longest_days} days",
             str(row.cancelled_visits),
-            _hours(row.cancelled_minutes),
+            signed_hours(row.cancelled_minutes),
         ],
     )
     return (

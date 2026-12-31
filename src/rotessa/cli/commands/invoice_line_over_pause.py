@@ -15,7 +15,7 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     parser = common.add_window(
         actions,
         "invoice-line-over-pause",
-        "which invoice lines bill a client whose care was paused",
+        "which lines charge for care delivered during a pause",
         handle_invoice_line_over_pause,
     )
     common.add_csv(parser)

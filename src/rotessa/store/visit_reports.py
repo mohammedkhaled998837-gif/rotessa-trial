@@ -12,10 +12,11 @@ from datetime import date
 from sqlite3 import Row
 
 from rotessa.store.database import Database
+from rotessa.store.deliveries import CLOSED_VISITS
 
 
 def duration_disagrees_with_the_window(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every live visit in a window whose length is not the length of its own window.
+    """Every live visit in a window too long to fit inside its window.
 
     A visit carries the window the carer was told and the minutes it is worth. The rota reads the
     window, the pay run and the invoice read the minutes, and a record where the two disagree pays
@@ -26,7 +27,7 @@ def duration_disagrees_with_the_window(database: Database, *, start: date, end: 
         "window_start_minute AS start_minute, window_end_minute AS end_minute, "
         "duration_minutes AS minutes "
         "FROM visits WHERE visit_date BETWEEN ? AND ? AND state <> 'cancelled' "
-        "AND duration_minutes <> window_end_minute - window_start_minute "
+        "AND duration_minutes > window_end_minute - window_start_minute "
         "ORDER BY visit_date, client_id",
         (start.isoformat(), end.isoformat()),
     )
@@ -84,10 +85,10 @@ def completed_without_delivered_minutes(database: Database, *, start: date, end:
     they already made.
     """
     return database.query_all(
-        "SELECT id AS visit_id, carer_id AS carer, client_id AS client, "
+        CLOSED_VISITS + "SELECT id AS visit_id, carer_id AS carer, client_id AS client, "
         "visit_date AS visit_date, duration_minutes AS minutes "
-        "FROM visits WHERE visit_date BETWEEN ? AND ? AND state = 'completed' "
-        "AND (minutes_delivered IS NULL OR minutes_delivered = 0) "
+        "FROM closed_visits WHERE visit_date BETWEEN ?1 AND ?2 AND state = 'completed' "
+        "AND (reported_minutes IS NULL OR reported_minutes = 0) "
         "ORDER BY visit_date, client_id",
         (start.isoformat(), end.isoformat()),
     )
@@ -158,14 +159,15 @@ def carer_visits_per_client(database: Database, *, start: date, end: date) -> li
     what separates a carer the client knows from one who walked in for the first time.
     """
     return database.query_all(
-        "SELECT c.id AS client_id, c.reference AS client_reference, c.name AS client_name, "
+        CLOSED_VISITS
+        + "SELECT c.id AS client_id, c.reference AS client_reference, c.name AS client_name, "
         "ca.id AS carer_id, ca.reference AS carer_reference, ca.name AS carer_name, "
-        "COUNT(*) AS visits, SUM(v.minutes_delivered) AS minutes, "
+        "COUNT(*) AS visits, SUM(v.reported_minutes) AS minutes, "
         "(SELECT MIN(v2.visit_date) FROM visits v2 WHERE v2.client_id = c.id "
         "AND v2.carer_id = ca.id AND v2.minutes_delivered IS NOT NULL) AS first_ever "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
+        "FROM closed_visits v JOIN clients c ON c.id = v.client_id "
         "JOIN carers ca ON ca.id = v.carer_id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.minutes_delivered IS NOT NULL "
+        "WHERE v.visit_date BETWEEN ?1 AND ?2 AND v.reported_minutes IS NOT NULL "
         "GROUP BY c.id, ca.id "
         "ORDER BY c.reference, visits DESC, ca.reference",
         (start.isoformat(), end.isoformat()),
@@ -175,15 +177,31 @@ def carer_visits_per_client(database: Database, *, start: date, end: date) -> li
 def visits_after_contract_end(database: Database, *, start: date, end: date) -> list[Row]:
     """Visits in a window for a client whose funder contract had already ended."""
     return database.query_all(
-        "SELECT v.id AS visit_id, c.reference AS client_reference, v.visit_date AS visit_date, "
-        "v.state AS state, v.minutes_delivered AS minutes_delivered, "
+        CLOSED_VISITS
+        + "SELECT v.id AS visit_id, c.reference AS client_reference, v.visit_date AS visit_date, "
+        "v.state AS state, v.reported_minutes AS minutes_delivered, "
         "f.reference AS funder, n.ends_on AS ends_on "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
+        "FROM closed_visits v JOIN clients c ON c.id = v.client_id "
         "JOIN funders f ON f.id = c.funder_id "
         "JOIN funder_notices n ON n.funder_id = f.id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.visit_date > n.ends_on "
+        "WHERE v.visit_date BETWEEN ?1 AND ?2 AND v.visit_date > n.ends_on "
         "AND n.ends_on = (SELECT MAX(n2.ends_on) FROM funder_notices n2 "
         "WHERE n2.funder_id = f.id) "
         "ORDER BY v.visit_date, c.reference",
+        (start.isoformat(), end.isoformat()),
+    )
+
+
+def without_notes(database: Database, start: date, end: date) -> list[Row]:
+    """Read the completed visit minutes as they stood at the close."""
+    return database.query_all(
+        CLOSED_VISITS + "SELECT v.id, c.reference AS client_reference, "
+        "  ca.reference AS carer_reference, v.visit_date, v.window_start_minute, "
+        "  v.window_end_minute, v.reported_minutes AS minutes_delivered "
+        "FROM closed_visits v JOIN clients c ON c.id = v.client_id "
+        "  LEFT JOIN carers ca ON ca.id = v.carer_id "
+        "WHERE v.visit_date BETWEEN ?1 AND ?2 AND v.state = 'completed' "
+        "  AND NOT EXISTS (SELECT 1 FROM visit_notes n WHERE n.visit_id = v.id) "
+        "ORDER BY v.visit_date, v.window_start_minute",
         (start.isoformat(), end.isoformat()),
     )

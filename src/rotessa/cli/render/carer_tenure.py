@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.carer_tenure import CarerTenure
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def carer_tenure_text(report: CarerTenure) -> str:
@@ -23,7 +18,7 @@ def carer_tenure_text(report: CarerTenure) -> str:
             row.status,
             row.joined_on.isoformat(),
             str(row.months),
-            _hours(row.delivered_minutes),
+            signed_hours(row.delivered_minutes),
             money(row.pay_cents),
         ],
     )

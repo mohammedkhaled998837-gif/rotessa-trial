@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_rate_trend import PayRateTrend
 
@@ -16,7 +16,7 @@ def pay_rate_trend_text(trend: PayRateTrend) -> str:
         lambda month: [
             month.month_start.isoformat()[:7],
             str(month.lines),
-            f"{month.minutes // 60}.{month.minutes % 60:02d}",
+            signed_hours(month.minutes),
             money(month.amount_cents),
             "-" if month.minutes == 0 else money(month.rate_cents),
         ],

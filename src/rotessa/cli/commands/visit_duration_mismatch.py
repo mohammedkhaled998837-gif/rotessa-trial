@@ -15,7 +15,7 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     parser = common.add_window(
         actions,
         "visit-duration-mismatch",
-        "which visits are worth minutes their own window does not support",
+        "which visits are too long for their booking windows",
         handle_visit_duration_mismatch,
     )
     common.add_csv(parser)

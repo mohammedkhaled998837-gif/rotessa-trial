@@ -44,7 +44,8 @@ def unfunded_by_care(database: Database, *, start: date, end: date) -> list[Row]
         end=end,
         by_care=True,
         select="""
-        SELECT m.day_on, m.number, m.funder, l.client_reference, m.direction * l.minutes AS minutes
+        SELECT m.day_on, m.number, m.funder, l.client_reference, l.rate_cents,
+               m.direction * l.minutes AS minutes
         FROM movements m JOIN invoice_lines l ON l.invoice_id = m.invoice_id
         WHERE m.direction != 0 AND NOT l.funded AND l.minutes != 0
         ORDER BY m.day_on, m.number, l.position
@@ -292,14 +293,14 @@ def line_amount_against_its_rate(database: Database, *, start: date, end: date) 
     different figure from the one the line claims.
     """
     return database.query_all(
-        "SELECT l.id AS line_id, i.number AS number, f.reference AS funder, "
-        "l.client_reference AS client_reference, l.minutes AS minutes, "
-        "l.rate_cents AS rate_cents, l.amount_cents AS amount "
-        "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "WHERE i.period_start BETWEEN ? AND ? AND i.state <> 'void' "
-        "AND l.amount_cents <> CAST(ROUND(l.minutes * l.rate_cents / 60.0) AS INTEGER) "
-        "ORDER BY i.period_start, i.number, l.position",
+        """SELECT l.id AS line_id, i.number, f.reference AS funder, l.client_reference,
+                  l.minutes, l.rate_cents, l.amount_cents AS amount, l.funded,
+                  i.id AS invoice_id, i.period_start, i.funder_id, c.id AS client_id
+           FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+           JOIN funders f ON f.id = i.funder_id
+           LEFT JOIN clients c ON c.reference = l.client_reference
+           WHERE i.period_start BETWEEN ? AND ? AND i.state <> 'void'
+           ORDER BY i.period_start, i.number, l.position""",
         # The columns hold ISO text, so the window goes in as text: a date object would need an
         # adapter, and 3.12 deprecated the one sqlite3 used to have.
         (start.isoformat(), end.isoformat()),
@@ -319,7 +320,7 @@ def lines_over_the_invoice_minutes(database: Database, *, start: date, end: date
         "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
         "JOIN funders f ON f.id = i.funder_id "
         "WHERE i.period_start BETWEEN ? AND ? AND i.state <> 'void' "
-        "GROUP BY i.id HAVING SUM(l.minutes) > i.minutes_billed "
+        "AND l.funded GROUP BY i.id HAVING SUM(l.minutes) > i.minutes_billed "
         "ORDER BY i.period_start, i.number",
         # The columns hold ISO text, so the window goes in as text: a date object would need an
         # adapter, and 3.12 deprecated the one sqlite3 used to have.
@@ -328,24 +329,25 @@ def lines_over_the_invoice_minutes(database: Database, *, start: date, end: date
 
 
 def lines_for_paused_clients(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every invoice line in a window for a client whose care was paused during that period.
-
-    A pause is the client telling the agency not to come. An invoice that bills the whole period
-    for that client charges a funder for days nobody was allowed in, and the pause is the one record
-    that says so.
-    """
+    """Only funded care actually delivered inside a pause can conflict with it."""
     return database.query_all(
-        "SELECT l.id AS line_id, i.number AS number, f.reference AS funder, "
-        "l.client_reference AS client_reference, l.minutes AS minutes, "
-        "p.starts_on AS starts_on, p.ends_on AS ends_on, i.period_start AS period_start, "
-        "i.period_end AS period_end "
-        "FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id "
-        "JOIN funders f ON f.id = i.funder_id "
-        "JOIN clients c ON c.reference = l.client_reference "
-        "JOIN client_pauses p ON p.client_id = c.id "
-        "WHERE i.period_start BETWEEN ? AND ? AND i.state <> 'void' "
-        "AND p.starts_on <= i.period_end AND p.ends_on >= i.period_start "
-        "ORDER BY i.period_start, i.number, l.position",
+        """SELECT l.id AS line_id, i.number, f.reference AS funder, l.client_reference,
+                  i.id AS invoice_id, c.id AS client_id, l.minutes AS billed, t.by_rate,
+                  sum(coalesce(a.funded, v.minutes_delivered, v.duration_minutes)) AS minutes,
+                  p.starts_on, p.ends_on, i.period_start, i.period_end
+           FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+           JOIN funders f ON f.id = i.funder_id
+           JOIN clients c ON c.reference = l.client_reference
+           JOIN client_pauses p ON p.client_id = c.id
+           JOIN visits v ON v.client_id = c.id AND v.state = 'completed'
+             AND v.visit_date BETWEEN p.starts_on AND p.ends_on
+             AND v.visit_date BETWEEN i.period_start AND i.period_end
+           LEFT JOIN invoice_pricing t ON t.invoice_id = i.id
+           LEFT JOIN invoice_visits a ON a.invoice_id = i.id AND a.visit_id = v.id
+           WHERE i.period_start BETWEEN ? AND ? AND i.state <> 'void' AND l.funded
+             AND (coalesce(t.by_rate, 0) = 0 OR a.rate_cents = l.rate_cents)
+             AND coalesce(a.funded, v.minutes_delivered, v.duration_minutes) > 0
+           GROUP BY l.id, p.id ORDER BY i.period_start, i.number, l.position""",
         # The columns hold ISO text, so the window goes in as text: a date object would need an
         # adapter, and 3.12 deprecated the one sqlite3 used to have.
         (start.isoformat(), end.isoformat()),

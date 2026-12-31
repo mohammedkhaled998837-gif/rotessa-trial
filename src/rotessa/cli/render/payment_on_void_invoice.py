@@ -11,7 +11,7 @@ def payment_on_void_invoice_text(report: PaymentOnVoid) -> str:
     """The earliest first."""
     body = listing(
         report.rows,
-        "No money was taken against a withdrawn invoice.",
+        "No unmatched receipts on withdrawn invoices.",
         ["Invoice", "Funder", "Received", "Amount", "Method"],
         lambda row: [
             row.invoice_reference,

@@ -58,7 +58,9 @@ def compliance_text(summary: ComplianceSummary) -> str:
         f"medication  {summary.doses_answered} of {summary.doses_due} doses answered "
         f"({percent(summary.medication_bp)})",
         f"reviews     {summary.reviews_overdue} overdue at the end of the period",
-        f"unfunded    {summary.unfunded_minutes} delivered minutes the funder will not pay for",
+        "unfunded    not known yet"
+        if summary.unfunded_minutes is None
+        else f"unfunded    {summary.unfunded_minutes} delivered minutes beyond the weekly cap",
         f"incidents   {summary.incidents_open} still open at the end of the period",
         f"complaints  {summary.complaints_open} still open at the end of the period",
         f"training    {summary.visits_blocked_by_training} uncovered visits a lapsed or "

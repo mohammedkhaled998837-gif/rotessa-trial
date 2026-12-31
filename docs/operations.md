@@ -115,14 +115,17 @@ Renewing it is a second record with a later issue date; the one it replaces
 stays in the history.
 
 ```bash
-rotessa credential add CAR-0001 --kind dbs --issued 2024-01-10 --expires 2027-01-09 \
-    --reference DBS-77123
+rotessa credential add CAR-0001 --kind background-check --issued 2024-01-10 --expires 2027-01-09 \
+    --reference BC-77123
 rotessa credential list CAR-0001
 rotessa credential expiring --within 30      # lapsed, missing, or lapsing soon
 ```
 
+Use `background-check` for a background check. The older `dbs` spelling still
+works and remains the stored value and the code in JSON and CSV.
+
 `credential expiring` exits 1 when something has already lapsed, so a weekly
-check fails loudly instead of waiting to be read. A lapsed DBS or right-to-work
+check fails loudly instead of waiting to be read. A lapsed background check or right-to-work
 record takes the carer out of `rota cover` and refuses `visit assign` for them
 with the date it lapsed; record the renewed clearance and the visit can be
 assigned again. Only those two clearances block work: a lapsed first-aid
@@ -816,7 +819,7 @@ A contract that pays promptly on three quarters of the claim is a thin contract:
 rotessa report funder-collection --from 2026-01-01 --to 2026-06-30
 ```
 
-What each funder was issued and what came back from them in the window, with the share,
+Net billing and receipts less refunds for each funder in the window, with the share,
 weakest first. Both sides are read from the window's own dates, so a contract can look
 under-collected in one month and over-collected in the next.
 
@@ -1230,8 +1233,8 @@ the working-capital question:
 rotessa report cash-gap --from 2026-01-01 --to 2026-06-30
 ```
 
-A month that billed more than it collected is a month the agency funded, and a run of
-them is a business problem rather than a collections one.
+Collected cash equals receipts less refunds in the window. The gap shows how
+much of the month's billing the agency funded itself.
 
 Which funder the money came from is the third way to read the same month:
 
@@ -1256,10 +1259,9 @@ invoiced, credited, received, refunded and written off, and what was owed at the
 Each month opens where the last one closed, so the last closing figure is the debt,
 and a month with no movement stays in the table with its balance carried forward.
 
-A dispute is not a movement. It holds money back while the funder argues about it,
-which is a different fact from the claim changing, so it stays out of the ledger and
-in `report disputes`. A void invoice is not a movement either: it was withdrawn
-rather than owed, so it never enters the ledger at all.
+An open dispute reduces the collectible amount until settlement.
+Withdrawal reverses the original claim on the withdrawal date. Receipts and
+refunds keep their own dates.
 
 How the closing figure is spread across funders is the next question, and the same
 five movements answer it:
@@ -1402,10 +1404,10 @@ rotessa report collection-rate --from 2026-03-01 --to 2026-03-31
 rotessa report collection-rate --from 2026-03-01 --to 2026-03-31 --csv
 ```
 
-The window is the invoices' own issue dates and the payments count whenever they
-arrived, because the question is how much of that month's billing came in, not how
-much arrived inside that month. A funder who pays late still scores here; that is what
-`report dso` is for.
+Each issue, withdrawal, credit, receipt and refund counts on its own date.
+The collection rate compares receipts less refunds with net billing for the
+window. Returning money on a withdrawn bill and collecting it on its replacement
+counts the money once.
 
 `--by-month` reads the same rate month by month, which is whether the agency is getting
 better at collecting rather than who pays.
@@ -1892,14 +1894,9 @@ being measured, so there is no room to run out of.
 rotessa report rate-drift --from 2026-03-01 --to 2026-03-31
 ```
 
-A rate is agreed per contract and stored with the day it starts. An invoice line carries the rate
-it was built with, which is a copy of it: a line built before a rate change keeps the old figure,
-and a line typed by hand can carry any figure at all. Neither shows up in a total, because a total
-adds up whatever it was given.
-
-The report reads the two side by side, client by client, and shows only the ones that disagree.
-A client billed under its contract's rate is money given away a line at a time; a client billed
-over it is a line to look at before the funder does.
+Compare funded charges with the value of the same minutes at their delivery-day rates.
+Unfunded minutes and later credits do not change the contractual hourly rate.
+The report keeps the original care period and dates subsequent adjustments separately.
 
 ## How wide the pay rates run
 
@@ -2425,13 +2422,9 @@ money report, and the carers are the ones the month's runs named.
 rotessa report carer-hours-gap --from 2026-01-01 --to 2026-06-30
 ```
 
-The utilisation report gives one window for the whole team. A window hides the month where the team
-was paid for a week it did not work: the contracted hours are a promise to the carer, and the
-delivered hours are what the agency billed for.
-
-The contracted side is each carer's week scaled to the days of the month and counted from the day the
-carer was taken on, because a carer who joined in March was not contracted for January. It is a
-promise measured in weeks rather than a rota, so the figure is an expectation and not a shift list.
+This report and `utilisation` prorate weekly contracted minutes by the number of days
+in the window, divided by seven. Count from the carer's joining day and round to
+whole minutes for each carer and month. In text, 31:15 means 31 hours and 15 minutes.
 
 ## How often medicine was refused, month by month
 
@@ -2630,7 +2623,7 @@ rotessa report credential-none
 
 The expiring and lapsed reports both read the credentials that exist. A carer with no credential row
 at all is invisible to them: nothing is expiring and nothing has lapsed, so the compliance reports
-read clean while the carer has never had a DBS or a right-to-work recorded.
+read clean while the carer has never had a background check or a right-to-work recorded.
 
 ## Which weeks were never sent to the carers
 
@@ -2782,7 +2775,7 @@ claim with no source behind it.
 rotessa report credential-no-reference
 ```
 
-A DBS check or a right-to-work has a number on it, and the number is what an inspector asks for when
+A background check or a right-to-work has a number on it, and the number is what an inspector asks for when
 the certificate itself is in a folder somewhere. A clearance recorded without one cannot be checked
 against the issuing body, so the file says the carer is cleared and nothing can prove it.
 
@@ -2792,7 +2785,7 @@ against the issuing body, so the file says the carer is cleared and nothing can 
 rotessa report credential-no-expiry
 ```
 
-The expiring and lapsed reports both read an expiry date. A DBS or a right-to-work written down
+The expiring and lapsed reports both read an expiry date. A background check or a right-to-work written down
 without one never appears in either: the clearance looks valid for ever, the renewal diary stays
 empty, and the file cannot say when it runs out.
 
@@ -2843,9 +2836,7 @@ reads as ordinary care in every report that counts visits.
 rotessa report invoice-zero-lines
 ```
 
-A line is the invoice's account of one client's care for the period: how many visits, how many
-minutes, at what rate. The row itself refuses a line with no minutes and no rate, so a line can only
-bill nothing by its amount: minutes delivered, a rate agreed, and zero written in the money column.
+A funded line with zero value needs checking. Minutes beyond the cap are free and are excluded.
 
 ## Which invoice lines describe nothing
 
@@ -3106,7 +3097,7 @@ wrong, because the move is often right and the plan is simply stale.
 rotessa report visit-with-lapsed-clearance --from 2026-01-01 --to 2026-06-30
 ```
 
-A DBS certificate has an expiry on the record, and the rule is that nobody works with vulnerable
+A background check certificate has an expiry on the record, and the rule is that nobody works with vulnerable
 adults on a lapsed one. A visit delivered after that date is care given by somebody the file says is
 not cleared to give it. The clearance reports say a certificate has lapsed and the rota says the visit
 happened; this joins the two.
@@ -3160,10 +3151,10 @@ nobody can read: the funder was told the balance was gone and then handed cash.
 rotessa report payment-on-void-invoice --from 2026-01-01 --to 2026-06-30
 ```
 
-A void invoice was withdrawn: the claim never stood, the funder owes nothing, and the visits it
-covered are either re-billed or written off. Money received against one is money the funder paid for
-something the agency says it never billed. It has to go back, or be applied to the invoice that
-replaced it, and nothing in the ageing report will mention it again.
+The report compares all receipts with all refunds on each withdrawn invoice.
+It lists receipts dated in the window when money remains unmatched. A receipt
+entered after withdrawal with an earlier bank date can already be applied to
+a live replacement for the same funder and period. Check its carried amount.
 
 ## Which agreed care never reached the rota
 
@@ -3333,8 +3324,8 @@ invoice.
 rotessa report invoice-line-over-pause --from 2026-03-01 --to 2026-03-31
 ```
 
-A pause is the client telling the agency not to come. An invoice that bills the whole period for that
-client charges a funder for days nobody was allowed in, and the pause is the one record that says so.
+Check the delivery dates behind the funded lines. A pause in the same month is harmless
+when all the care took place outside it. The report counts the funded minutes in the pause.
 
 ## Which courses were recorded on a day the carer was away
 
@@ -3352,9 +3343,8 @@ places on the same day.
 rotessa report invoice-line-minutes-over-total --from 2026-03-01 --to 2026-03-31
 ```
 
-The minutes on the lines are the care the page bills for, and the invoice carries one figure for them.
-Lines that claim more bill for care that was never delivered, and the funder's own count disagrees with
-the total at the bottom of the page.
+Compare funded line minutes with the billed minutes on the invoice. The unfunded lines
+show delivered time outside the cap and add nothing to billed minutes.
 
 ## Which credits were issued on an invoice already paid in full
 
@@ -3431,9 +3421,10 @@ completed before there was anything to act on.
 rotessa report invoice-line-amount-mismatch --from 2026-03-01 --to 2026-03-31
 ```
 
-A line is minutes times a rate, and the amount is the product. A line whose amount is something else was
-edited by hand or keyed from a different rate, and the funder adding the page up gets a different figure
-from the one the line claims. The summary gives both sides.
+Each new funded line has one client and one hourly rate. Multiply its minutes by that
+rate and divide by 60, rounding once to cents with half cents rounded up. Unfunded
+lines must have zero value. Older combined lines use the original daily charges
+where the stored terms and visit history support them.
 
 ## Which invoices do not add up to their own total
 
@@ -3514,8 +3505,9 @@ reads as a funder withholding a debt that no longer exists.
 rotessa report refund-on-void-invoice --from 2026-03-01 --to 2026-03-31
 ```
 
-A void invoice is one the agency withdrew: nothing is owed on it, so nothing is returned against it
-either. A refund on one sends money out for a bill that no longer exists.
+The report lists refunds dated in the window if the withdrawn invoice's
+receipts and refunds do not balance. A full refund before withdrawal clears
+this check even when the original receipt is in another month.
 
 ## Which credits were issued before their invoice was
 
@@ -3688,10 +3680,9 @@ day cannot be counted, so the file reads as handled while nothing dates it.
 rotessa report pay-line-rate-mismatch --from 2026-03-01 --to 2026-03-31
 ```
 
-A pay line is minutes times a rate. The rate is the carer's own, unless a scheduled change came in
-before the period closed, in which case the schedule prices it. A line that carries different money
-from that arithmetic was edited by hand or priced with the wrong rate, and either the carer is short
-or the agency has overpaid. The summary gives both sides.
+The check adds the daily charges at each day's pay rate, rounding each day to cents.
+It checks a correction line separately against the original visit rate and signed minutes.
+For an imported line with no visit detail it uses the rate at the end of the pay period.
 
 ## Which completed visits record no delivered minutes
 
@@ -3831,9 +3822,8 @@ never sent.
 rotessa report visit-duration-mismatch --from 2026-01-01 --to 2026-06-30
 ```
 
-A visit carries the window the carer was told and the minutes it is worth. The rota reads the window,
-the pay run and the invoice read the minutes. A record where the two disagree pays for an hour the
-carer was booked for forty-five minutes of, or bills a visit that ran twice as long as the diary says.
+The window is the time available. A 60-minute visit fits a two-hour window.
+Only a booking longer than its window is flagged.
 
 ## Which carers are away twice
 
@@ -4160,7 +4150,7 @@ rotessa report credential-on-duty --from 2026-01-01 --to 2026-06-30
 ```
 
 The lapsed report says what has run out now and the rota is built a week at a time. Neither joins the two: a
-visit given to a carer whose DBS expired in March is care delivered by someone who should not have been on
+visit given to a carer whose background check expired in March is care delivered by someone who should not have been on
 the rota, and the file reads clean because nobody looked on the day.
 
 A visit counts when it is live in the window, a carer is booked on it, and a document of that carer had
@@ -4321,7 +4311,7 @@ from the day it was opened.
 ## Which carers have no document of a kind
 
 ```bash
-rotessa report credential-missing --kind dbs
+rotessa report credential-missing --kind background-check
 ```
 
 The credential expiry report says when documents run out and the lapsed report names the ones already past.
@@ -4741,8 +4731,48 @@ in place of `--funded-minutes 300` to remove a cap from the chosen date.
 The March visit keeps its March terms.
 
 Only completed visits can be corrected. Supply the corrected total minutes and a reason.
-If an invoice or pay run covers the visit, withdraw it before correcting the visit,
-then rebuild it. Paid runs cannot be voided. The audit entry keeps both minute counts.
+Read the refusal before voiding anything. It lists the covering invoice and unpaid
+run to withdraw. Correct the visit, then rebuild the withdrawn documents. Leave a paid
+run in place. The next pay run ending on or after the correction day includes a
+separate signed line for the difference at the visit day's pay rate. The audit
+entry keeps both minute counts.
+
+### Writing up a visit that was not started in time
+
+A visit starts on its scheduled day. When the care was given and nobody typed the start,
+enter the time it began. The time belongs to the visit's own day and cannot be in the future:
+
+```bash
+rotessa visit start "$visit_id" --at 09:05
+rotessa visit complete "$visit_id" --minutes 50
+```
+
+### Correcting a visit after the funder has paid
+
+1. Read the amount held in the refusal from `visit correct` or `invoice void`.
+   Use `invoice refund` for the receipts still held. This includes part payments
+   and excludes previous refunds. A partial refund leaves the invoice locked.
+2. Withdraw the bill with `invoice void` and a reason. Withdraw any covering
+   unpaid pay run too.
+3. Use `visit correct` with the signed total minutes. Use `invoice build` for
+   the same funder and dates, then `invoice issue` with the new number.
+4. Record the receipt against the replacement using `invoice pay`. Check the
+   new amount due first. The refund and new receipt default to the day of entry.
+
+For 50 minutes at 24.00, refund the original 20.00. Correcting to 60 minutes
+produces a 24.00 bill. A new receipt of 20.00 leaves 4.00 due. In the reverse
+case refund 24.00 and record 20.00 on the replacement, returning 4.00 overall.
+
+Credit notes and write-offs remain on the old invoice and reduce the replacement
+for the same funder and dates. Check the carried amount before recording a receipt.
+A refund can reopen a written-off balance. A final write-off with no money to
+refund cannot be reversed here. Review `invoice write-offs` with accounts.
+
+A dispute and an instalment schedule stay on the original invoice. Review
+`invoice disputes` and use `invoice settle` for the agreed outcome before
+withdrawing. Cancel the old schedule with `invoice plan-cancel` before withdrawal.
+The checks for credits, write-offs, disputes and instalments on withdrawn invoices
+still show those records when present.
 
 ## Visits with no note
 

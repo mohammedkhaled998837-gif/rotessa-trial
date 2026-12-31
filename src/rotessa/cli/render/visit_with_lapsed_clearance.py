@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
+from rotessa.domain.credentials import label
 from rotessa.domain.visit_with_lapsed_clearance import VisitWithLapsedClearanceReport
 
 
@@ -17,7 +18,7 @@ def visit_with_lapsed_clearance_text(report: VisitWithLapsedClearanceReport) -> 
             row.carer_reference,
             row.client_reference,
             row.visit_date.isoformat(),
-            row.kind,
+            label(row.kind),
             row.expired_on.isoformat(),
             str(row.days_lapsed),
         ],

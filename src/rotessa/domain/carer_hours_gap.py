@@ -81,13 +81,10 @@ def carer_hours_gap(
     rows: list[GapMonth] = []
     month = start.replace(day=1)
     while month <= end:
-        month_end = _month_end(month)
-        contracted = 0
-        for joined, weekly in carers:
-            if joined > month_end:
-                continue
-            worked = (month_end - max(joined, month)).days + 1
-            contracted += round(weekly * worked / 7)
+        contracted = sum(
+            contract_minutes(weekly, joined, max(month, start), min(_month_end(month), end))
+            for joined, weekly in carers
+        )
         rows.append(
             GapMonth(
                 month_start=month,
@@ -110,3 +107,15 @@ def _next_month(month: date) -> date:
     if month.month == 12:
         return date(month.year + 1, 1, 1)
     return date(month.year, month.month + 1, 1)
+
+
+def contract_minutes(weekly: int, joined: date, start: date, end: date) -> int:
+    """Prorate each calendar month's portion of the inclusive window per carer."""
+    total = 0
+    first = max(joined, start)
+    while first <= end:
+        month = first.replace(day=1)
+        days = (min(end, _month_end(month)) - first).days + 1
+        total += round(weekly * days / 7)
+        first = _next_month(month)
+    return total

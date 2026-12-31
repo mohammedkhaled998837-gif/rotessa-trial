@@ -12,7 +12,7 @@ from rotessa.domain import invoice_zero_lines as empty_rules
 
 def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register the empty invoice line report."""
-    parser = actions.add_parser("invoice-zero-lines", help="which invoice lines bill nothing")
+    parser = actions.add_parser("invoice-zero-lines", help="which funded lines bill nothing")
     common.add_json(parser)
     common.add_csv(parser)
     parser.set_defaults(handler=handle_invoice_zero_lines)

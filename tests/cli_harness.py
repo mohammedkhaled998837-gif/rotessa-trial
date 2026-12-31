@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from rotessa.cli.main import main
+from tests.desk_day import after_care
 
 
 def run(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str, str]:
@@ -55,6 +56,7 @@ def a_completed_visit(capsys: pytest.CaptureFixture[str]) -> str:
     visit_id = str(day[0]["id"])
     assert run(capsys, "visit", "start", visit_id)[0] == 0
     assert run(capsys, "visit", "complete", visit_id, "--minutes", "60")[0] == 0
+    after_care()
     return visit_id
 
 

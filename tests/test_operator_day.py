@@ -30,8 +30,10 @@ def test_a_visit_after_local_midnight_is_on_its_own_day(database: Database, seed
     visit = a_visit(database, LATE, day_on=MONDAY, state=VisitState.ASSIGNED)
     clock = FrozenClock(LATE, local_zone=CAIRO)
 
-    started = visit_service.start(database, clock, visit_id=visit.id, actor="carer")
-
+    with pytest.raises(RuleError, match="scheduled day"):
+        visit_service.start(database, clock, visit_id=visit.id, actor="carer")
+    tuesday = a_visit(database, LATE, day_on=clock.today(), state=VisitState.ASSIGNED)
+    started = visit_service.start(database, clock, visit_id=tuesday.id, actor="carer")
     assert started.state is VisitState.IN_PROGRESS
 
 

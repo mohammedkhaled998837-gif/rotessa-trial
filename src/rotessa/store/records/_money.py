@@ -201,6 +201,10 @@ class PayLine:
     paid_on: date | None = None
     paid_by: str | None = None
     payment_reference: str | None = None
+    correction_id: str | None = None
+    corrected_on: date | None = None
+    visit_id: str | None = None
+    rate_cents: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.funder_clients import FunderClients
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def funder_clients_text(report: FunderClients) -> str:
@@ -21,7 +16,7 @@ def funder_clients_text(report: FunderClients) -> str:
         lambda row: [
             f"{row.funder_name} ({row.funder_reference})",
             str(row.clients),
-            _hours(row.weekly_minutes),
+            signed_hours(row.weekly_minutes),
             money(row.weekly_value_cents),
             money(row.average_weekly_value_cents),
         ],

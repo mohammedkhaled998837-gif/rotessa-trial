@@ -43,8 +43,14 @@ def test_utilisation_compares_delivered_to_contracted(database: Database, seeded
     a_visit(database, CLOCK.now(), day_on=MONDAY, state=VisitState.COMPLETED, minutes=300)
     rows = reports.utilisation(database, start=MONDAY, end=MONDAY)
     assert rows[0].delivered_minutes == 300
-    assert rows[0].contracted_minutes == 900
-    assert rows[0].utilisation_bp == 3_333
+    # The carer joined on 16 March. The earlier delivery predates the contract.
+    assert rows[0].contracted_minutes == 0
+    assert rows[0].utilisation_bp == 0
+    joined = CLOCK.today()
+    a_visit(database, CLOCK.now(), day_on=joined, minutes=300)
+    row = reports.utilisation(database, start=joined, end=joined)[0]
+    assert row.contracted_minutes == 129
+    assert row.utilisation_bp == 23_256
 
 
 def test_unfunded_minutes_come_from_the_invoice_lines(database: Database) -> None:

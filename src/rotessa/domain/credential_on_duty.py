@@ -1,11 +1,12 @@
 """Which visits were booked to a carer whose document had run out that day.
 
-The lapsed report says what has run out now and the rota is built a week at a time. Neither joins
-the two: a visit given to a carer whose DBS expired in March is care delivered by someone who should
-not have been on the rota, and the file reads clean because nobody looked on the day.
+The lapsed report says what has run out now and the rota is built a week at a time. Neither
+joins the two: a visit given to a carer whose background check expired in March is care
+delivered by someone who should not have been on the rota, and the file reads clean because
+nobody looked on the day.
 
-A visit counts when it is live in the window, a carer is booked on it, and a document of that carer
-had expired on or before the visit's day and was the latest record of its kind.
+A visit counts when it is live in the window, a carer is booked on it, and a document of that
+carer had expired on or before the visit's day and was the latest record of its kind.
 """
 
 from __future__ import annotations

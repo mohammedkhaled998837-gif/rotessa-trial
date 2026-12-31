@@ -5,6 +5,7 @@ from __future__ import annotations
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.credential_no_reference import CredentialNoReference
+from rotessa.domain.credentials import label
 
 
 def credential_no_reference_text(report: CredentialNoReference) -> str:
@@ -16,7 +17,7 @@ def credential_no_reference_text(report: CredentialNoReference) -> str:
         lambda row: [
             row.carer_reference,
             row.carer_name,
-            row.kind,
+            label(row.kind),
             row.issued_on.isoformat(),
         ],
     )

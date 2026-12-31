@@ -10,9 +10,13 @@ import pytest
 
 from rotessa.store.database import Database
 from rotessa.store.migrations import apply_migrations
+from tests.desk_day import STAMP
 from tests.factories import seed_desk
 
-STAMP = "2026-03-02T09:00:00Z"
+
+@pytest.fixture(autouse=True)
+def initial_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ROTESSA_NOW", STAMP)
 
 
 @pytest.fixture(scope="session")

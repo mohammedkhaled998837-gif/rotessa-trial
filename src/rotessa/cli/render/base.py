@@ -16,7 +16,7 @@ def signed_hours(minutes: int) -> str:
     """Show signed hours and minutes, including corrections shorter than an hour."""
     hours, remainder = divmod(abs(minutes), 60)
     sign = "-" if minutes < 0 else ""
-    return f"{sign}{hours}.{remainder:02d}"
+    return f"{sign}{hours}:{remainder:02d}"
 
 
 def percent(basis_points: int) -> str:

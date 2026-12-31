@@ -22,7 +22,12 @@ def pay_lines_text(records: Sequence[PayLine], references: dict[str, str]) -> st
         "No pay lines.",
         ["Carer", "Visits", "Minutes", "Amount"],
         lambda record: [
-            references.get(record.carer_id, record.carer_id),
+            references.get(record.carer_id, record.carer_id)
+            + (
+                f" correction {record.corrected_on} {record.visit_id} at {money(record.rate_cents)}"
+                if record.rate_cents is not None
+                else ""
+            ),
             str(record.visits),
             str(record.minutes),
             money(record.amount_cents),
@@ -32,6 +37,15 @@ def pay_lines_text(records: Sequence[PayLine], references: dict[str, str]) -> st
 
 def pay_line_payload(record: PayLine) -> dict[str, Any]:
     return {
+        **(
+            {
+                "corrected_on": record.corrected_on.isoformat(),
+                "visit_id": record.visit_id,
+                "rate_cents": record.rate_cents,
+            }
+            if record.corrected_on
+            else {}
+        ),
         "carer_id": record.carer_id,
         "period_start": record.period_start.isoformat(),
         "period_end": record.period_end.isoformat(),

@@ -17,6 +17,7 @@ from tests.cli_harness import (
     seed,
     week_of_care,
 )
+from tests.desk_day import after_care
 
 
 @pytest.fixture
@@ -341,6 +342,7 @@ def test_an_absence_cannot_be_closed_without_its_interview(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
+    after_care()
 
     held = json_ok(
         capsys,
@@ -383,6 +385,7 @@ def test_the_absence_report_fails_while_an_interview_is_owed(
     capsys: pytest.CaptureFixture[str], desk: str
 ) -> None:
     seed(capsys)
+    after_care()
     assert (
         run(
             capsys,

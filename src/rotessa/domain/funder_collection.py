@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
 
@@ -60,24 +59,19 @@ class FunderCollectionReport:
 
 
 def funder_collection(database: Database, *, start: date, end: date) -> FunderCollectionReport:
-    """Billing against receipts, one funder at a time, the weakest collection first."""
+    """Billing against receipts less refunds, one funder at a time, the weakest collection first."""
     if end < start:
         raise InputError(
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    issued = dict(billing_store.billed_by_funder(database, start=start, end=end))
-    collected: dict[str, int] = {}
-    for row in payment_store.received_by_funder(database, start=start, end=end):
-        reference = str(row["funder"])
-        collected[reference] = collected.get(reference, 0) + int(str(row["amount"]))
     rows = [
         FunderCollection(
-            funder_reference=reference,
-            issued_cents=issued.get(reference, 0),
-            collected_cents=collected.get(reference, 0),
+            funder_reference=row["funder"],
+            issued_cents=row["invoiced"],
+            collected_cents=row["collected"],
         )
-        for reference in sorted(set(issued) | set(collected))
+        for row in payment_store.collected_against_issued(database, start=start, end=end)
     ]
     return FunderCollectionReport(
         funders=tuple(sorted(rows, key=lambda row: (row.share_bp, row.funder_reference)))

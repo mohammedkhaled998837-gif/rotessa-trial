@@ -10,17 +10,27 @@ and the pay line both use.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from rotessa.clock import UTC, Clock
+from rotessa.domain.base import new_id
 from rotessa.domain.journal import journal
+from rotessa.domain.payments import withdrawal_hint
 from rotessa.domain.publication import require_republish
 from rotessa.domain.timeframe import minute_of_day
 from rotessa.domain.timeline import refuse_future
 from rotessa.errors import InputError, RuleError
 from rotessa.specs.enums import VisitState
 from rotessa.specs.transitions import VISIT_MOVES, require_transition
-from rotessa.store import billing_reports, parties, pay_lines
+from rotessa.store import (
+    billing_reports,
+    carers,
+    parties,
+    pay_corrections,
+    pay_lines,
+    rates,
+    refunds,
+)
 from rotessa.store import visits as visit_store
 from rotessa.store.coerce import store_instant
 from rotessa.store.database import Database
@@ -119,6 +129,7 @@ def start(
     visit_id: str,
     actor: str,
     at: datetime | None = None,
+    at_minute: int | None = None,
     allow_late: bool = False,
 ) -> Visit:
     """Mark a visit as under way, which requires a carer to be on it.
@@ -128,6 +139,9 @@ def start(
     visit started four hours late is usually a visit that should have been
     recorded as missed instead. The grace window is a setting, and the override
     is a flag, so the decision is visible in the command that took it.
+
+    ``at_minute`` is the minute of the visit's own day the care began, for a
+    visit that is written up after that day has ended.
     """
     visit = visit_store.get(database, visit_id)
     if visit.carer_id is None:
@@ -136,6 +150,9 @@ def start(
             hint="assign a carer first: rotessa visit assign",
             context={"visit_id": visit.id},
         )
+    if at_minute is not None:
+        midnight = datetime.combine(visit.visit_date, time(), tzinfo=clock.zone())
+        at = midnight + timedelta(minutes=at_minute)
     moment = clock.local(at or clock.now())
     refuse_future(
         moment.date(),
@@ -143,16 +160,24 @@ def start(
         field="started_at",
         message="a visit cannot start in the future",
     )
+    if moment > clock.now():
+        raise InputError("a visit cannot start in the future")
     if moment.date() < visit.visit_date:
         raise RuleError(
             "a visit cannot start before the day it is scheduled for",
             hint=f"this visit is dated {visit.visit_date.isoformat()}",
             context={"visit_id": visit.id},
         )
+    if moment.date() > visit.visit_date:
+        raise RuleError(
+            f"a visit can only start on its scheduled day, {visit.visit_date}",
+            hint="if the care did happen, give the time it began: --at 09:05",
+            context={"visit_id": visit.id},
+        )
     grace = _grace_minutes(database)
     minutes_into_day = moment.hour * 60 + moment.minute
     latest = visit.window_end_minute + grace
-    if moment.date() == visit.visit_date and minutes_into_day > latest and not allow_late:
+    if minutes_into_day > latest and not allow_late:
         raise RuleError(
             "the visit window closed long ago",
             hint="record it as missed, or start it with --late if the care did happen",
@@ -263,7 +288,7 @@ def complete(
 def correct_minutes(
     database: Database, clock: Clock, *, visit_id: str, minutes: int, reason: str, actor: str
 ) -> Visit:
-    """Correct a completed visit only after withdrawing any bills and pay runs."""
+    """Withdraw live bills and unpaid runs first. Paid runs get a dated adjustment."""
     if not reason.strip() or not 0 <= minutes <= 24 * 60:
         raise InputError("a correction needs a reason and 0 to 1440 delivered minutes")
     with database.transaction():
@@ -275,13 +300,41 @@ def correct_minutes(
         bill = billing_reports.overlapping_period_invoice(
             database, funder_id=client.funder_id, period_start=day, period_end=day
         )
-        if bill is not None:
-            raise RuleError(f"the visit is covered by invoice {bill.number}")
-        if any(
-            line.carer_id == visit.carer_id
-            for line in pay_lines.covering_between(database, start=day, end=day)
-        ):
-            raise RuleError("the visit is covered by a pay run")
+        blockers = [f"invoice {bill.number}"] if bill else []
+        paid = []
+        for line in pay_lines.covering_between(database, start=day, end=day):
+            if line.carer_id != visit.carer_id:
+                continue
+            period = f"pay run {line.period_start}..{line.period_end}"
+            if line.paid_on is None:
+                blockers.append(period)
+            else:
+                paid.append(f"{period} paid on {line.paid_on}")
+        if blockers:
+            hint = (
+                withdrawal_hint(
+                    database,
+                    bill,
+                    refunds.net_received(database, bill.id),
+                    unpaid_run=len(blockers) > 1,
+                )
+                if bill
+                else "void the unpaid run before correcting"
+            )
+            if paid:
+                hint += ". " + ", ".join(paid) + " will be adjusted in the next run"
+            raise RuleError("the visit is covered by " + " and ".join(blockers), hint=hint)
+        difference = minutes - delivered_minutes(visit)
+        correction_id = None
+        if paid and visit.carer_id and difference:
+            carer = carers.get(database, visit.carer_id)
+            rate = rates.rate_on(
+                database, rates.CARER_SCHEDULE, carer.id, day, fallback_cents=carer.pay_rate_cents
+            )
+            correction_id = new_id("pco", instant=clock.now())
+            pay_corrections.record(
+                database, correction_id, visit.id, clock.today(), difference, rate
+            )
         visit_store.update(
             database,
             visit.id,
@@ -299,6 +352,7 @@ def correct_minutes(
                 "on": clock.today().isoformat(),
                 "before": delivered_minutes(visit),
                 "after": minutes,
+                "pay_correction": correction_id,
                 "reason": reason.strip(),
             },
         )

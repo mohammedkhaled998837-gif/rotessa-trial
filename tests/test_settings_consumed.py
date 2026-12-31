@@ -15,7 +15,7 @@ import pytest
 from rotessa.clock import FrozenClock
 from rotessa.domain import billing, funding, plans, roster
 from rotessa.domain import visits as visit_service
-from rotessa.errors import RuleError
+from rotessa.errors import InputError, RuleError
 from rotessa.specs.enums import VisitState
 from rotessa.store import settings as settings_store
 from rotessa.store.database import Database
@@ -96,12 +96,15 @@ def test_the_grace_setting_decides_when_a_start_is_late(database: Database, seed
     set_value(database, "visit.missed_grace_minutes", "30")
     visit = a_visit(database, CLOCK.now(), day_on=MONDAY, state=visit_state_assigned())
     late = datetime(2026, 3, 2, 13, 0, tzinfo=timezone.utc)
-    with pytest.raises(RuleError):
+    with pytest.raises(InputError, match="future"):
         visit_service.start(database, CLOCK, visit_id=visit.id, actor="carer", at=late)
+    at_start = FrozenClock(late)
+    with pytest.raises(RuleError):
+        visit_service.start(database, at_start, visit_id=visit.id, actor="carer", at=late)
     started = visit_service.start(
-        database, CLOCK, visit_id=visit.id, actor="carer", at=late, allow_late=True
+        database, at_start, visit_id=visit.id, actor="carer", at=late, allow_late=True
     )
-    assert started.started_at is not None
+    assert started.started_at == late
 
 
 def visit_state_assigned() -> VisitState:

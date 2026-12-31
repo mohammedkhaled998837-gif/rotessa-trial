@@ -5,6 +5,7 @@ from __future__ import annotations
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.credential_lapsed import CredentialLapsed
+from rotessa.domain.credentials import label
 
 
 def credential_lapsed_text(report: CredentialLapsed) -> str:
@@ -15,7 +16,7 @@ def credential_lapsed_text(report: CredentialLapsed) -> str:
         ["Carer", "Document", "Ran out", "Lapsed"],
         lambda row: [
             row.carer_reference,
-            row.kind,
+            label(row.kind),
             row.expired_on.isoformat(),
             f"{row.lapsed_days}d",
         ],

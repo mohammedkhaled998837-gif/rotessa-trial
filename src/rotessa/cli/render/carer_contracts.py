@@ -4,14 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.carer_contracts import CarerContract
-
-
-def _hours(minutes: int) -> str:
-    sign = "-" if minutes < 0 else ""
-    return f"{sign}{abs(minutes) // 60}.{abs(minutes) % 60:02d}"
 
 
 def carer_contracts_text(rows: Sequence[CarerContract], *, weeks: int) -> str:
@@ -23,9 +18,9 @@ def carer_contracts_text(rows: Sequence[CarerContract], *, weeks: int) -> str:
         lambda row: [
             row.carer_reference,
             row.carer_name,
-            _hours(row.contracted_minutes),
-            _hours(row.rostered_minutes),
-            _hours(row.difference_minutes),
+            signed_hours(row.contracted_minutes),
+            signed_hours(row.rostered_minutes),
+            signed_hours(row.difference_minutes),
         ],
     )
     short = sum(-row.difference_minutes for row in rows if row.short)

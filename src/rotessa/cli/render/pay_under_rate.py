@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_under_rate import PayUnderRate
 
@@ -16,7 +16,7 @@ def pay_under_rate_text(report: PayUnderRate) -> str:
         lambda row: [
             row.carer_reference,
             row.period_end.isoformat(),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.paid_cents),
             money(row.expected_cents),
             money(row.short_cents),

@@ -1,13 +1,4 @@
-"""The invoice lines that bill nothing.
-
-A line is the invoice's account of one client's care for the period: how many visits, how many
-minutes, at what rate. The row itself refuses a line with no minutes and no rate, so a line can only
-bill nothing by its amount: minutes delivered, a rate agreed, and zero written in the money column.
-It is on the document and claims nothing, so the care it stands for is billed at nothing while the
-invoice reads as if it were agreed.
-
-A line counts when it carries minutes and bills no money.
-"""
+"""Find funded invoice lines with no charge."""
 
 from __future__ import annotations
 
@@ -45,7 +36,7 @@ def invoice_zero_lines(database: Database) -> InvoiceZeroLines:
     rows: list[EmptyLine] = []
     for invoice in billing_store.list_invoices(database):
         for line in billing_store.lines_for(database, invoice.id):
-            if line.amount_cents > 0:
+            if not line.funded or line.amount_cents > 0:
                 continue
             rows.append(
                 EmptyLine(

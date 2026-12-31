@@ -1,8 +1,8 @@
 """The clearances recorded with no expiry, so nothing ever comes up for renewal.
 
-The expiring and lapsed reports both read an expiry date. A DBS or a right-to-work written down
-without one never appears in either: the clearance looks valid for ever, the renewal diary stays
-empty, and the file cannot say when it runs out.
+The expiring and lapsed reports both read an expiry date. A background check or a right-to-work
+written down without one never appears in either: the clearance looks valid for ever, the
+renewal diary stays empty, and the file cannot say when it runs out.
 
 A credential counts when it was recorded with no expiry date.
 """

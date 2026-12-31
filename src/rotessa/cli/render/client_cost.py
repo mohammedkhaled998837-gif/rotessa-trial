@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.client_cost import ClientCostReport
 
@@ -16,7 +16,7 @@ def client_cost_text(report: ClientCostReport) -> str:
         lambda row: [
             row.client_reference,
             row.client_name,
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.cost_cents),
             money(row.cost_per_hour_cents),
         ],

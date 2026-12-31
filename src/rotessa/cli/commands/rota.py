@@ -95,6 +95,12 @@ def register_visits(subparsers: argparse._SubParsersAction[argparse.ArgumentPars
         action="store_true",
         help="start a visit whose window closed longer ago than the grace window",
     )
+    start.add_argument(
+        "--at",
+        type=common.clock_time,
+        metavar="HH:MM",
+        help="when the care began on the visit's own day, for a visit written up later",
+    )
     common.add_write_flags(start)
     start.set_defaults(handler=handle_start)
     complete = visit_actions.add_parser("complete", help="close a visit")

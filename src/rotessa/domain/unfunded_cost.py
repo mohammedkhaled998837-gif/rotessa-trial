@@ -15,9 +15,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.domain import money_groups
 from rotessa.errors import InputError
-from rotessa.store import parties as party_store
+from rotessa.money import round_half_away
+from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
 
@@ -29,12 +29,7 @@ class UnfundedClient:
     funder_reference: str
     invoices: int
     minutes: int
-    rate_cents: int
-
-    @property
-    def value_cents(self) -> int:
-        """What the minutes would have billed at the funder's rate."""
-        return round(self.minutes * self.rate_cents / 60)
+    value_cents: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,32 +54,18 @@ def unfunded_cost(database: Database, *, start: date, end: date) -> UnfundedCost
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    rates: dict[str, int] = {}
-    rows: list[UnfundedClient] = []
-    for row in money_groups.unfunded_by_client(database, start=start, end=end):
-        funder = _funder_of(database, row.client_reference)
-        rate = rates.get(funder)
-        if rate is None:
-            found = party_store.find_funder(database, funder)
-            rate = 0 if found is None else found.hourly_rate_cents
-            rates[funder] = rate
-        rows.append(
-            UnfundedClient(
-                client_reference=row.client_reference,
-                funder_reference=funder,
-                invoices=row.invoices,
-                minutes=row.minutes,
-                rate_cents=rate,
-            )
-        )
+    amounts: dict[tuple[str, str], list[int]] = {}
+    invoices: dict[tuple[str, str], set[str]] = {}
+    for row in billing_reports.unfunded_by_care(database, start=start, end=end):
+        key = (row["client_reference"], row["funder"])
+        invoices.setdefault(key, set()).add(row["number"])
+        entry = amounts.setdefault(key, [0, 0])
+        entry[0] += row["minutes"]
+        entry[1] += round_half_away(row["minutes"] * row["rate_cents"], 60)
+    rows = [
+        UnfundedClient(client, funder, len(invoices[client, funder]), minutes, value)
+        for (client, funder), (minutes, value) in amounts.items()
+    ]
     return UnfundedCostReport(
         clients=tuple(sorted(rows, key=lambda row: (-row.value_cents, row.client_reference)))
     )
-
-
-def _funder_of(database: Database, client_reference: str) -> str:
-    """The reference of the funder that pays for a client."""
-    client = party_store.find_client(database, client_reference)
-    if client is None:
-        return ""
-    return party_store.get_funder(database, client.funder_id).reference

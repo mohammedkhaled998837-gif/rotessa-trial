@@ -11,7 +11,7 @@ def invoice_line_over_pause_text(report: LineOverPauseReport) -> str:
     """By invoice."""
     body = listing(
         report.rows,
-        "No line bills a client whose care was paused.",
+        "No funded visit falls inside a client pause.",
         ["Invoice", "Funder", "Client", "Minutes", "Paused from", "To", "Period"],
         lambda row: [
             row.number,
@@ -25,7 +25,7 @@ def invoice_line_over_pause_text(report: LineOverPauseReport) -> str:
     )
     return (
         f"{body}\n  {report.lines} invoice lines worth {report.minutes} minutes across "
-        f"{report.clients} clients bill a period their care was paused in"
+        f"{report.clients} clients include care delivered during a pause"
     )
 
 

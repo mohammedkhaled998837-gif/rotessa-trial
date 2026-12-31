@@ -17,10 +17,11 @@ from datetime import date
 
 from rotessa.domain import parties
 from rotessa.domain.base import InputError, RuleError
+from rotessa.domain.invoice_history_rates import legacy_days
 from rotessa.domain.timeframe import week_bounds
 from rotessa.money import apply_rate_bp, round_half_away
+from rotessa.store import invoice_visits, pricing
 from rotessa.store import parties as party_store
-from rotessa.store import pricing
 from rotessa.store import rates as rate_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -57,9 +58,18 @@ class ClientBilling:
     """One client's completed work in a period, split by what is funded."""
 
     client_reference: str
-    visits: int
     funded_minutes: int
     unfunded_minutes: int
+    rate_cents: int
+    allocations: tuple[AllocatedVisit, ...]
+
+    @property
+    def visits(self) -> int:
+        return sum(item.funded_minutes > 0 for item in self.allocations)
+
+    @property
+    def unfunded_visits(self) -> int:
+        return sum(item.unfunded_minutes > 0 for item in self.allocations)
 
     @property
     def total_minutes(self) -> int:
@@ -143,35 +153,64 @@ def allocate_across_weeks(
     *,
     cap_per_week: int | None,
     cap_on: Callable[[date], int | None] | None = None,
+    notices: list[str] | None = None,
 ) -> list[AllocatedVisit]:
-    """Allocate the weekly cap over each week's whole delivery, then keep this period's visits.
-
-    A week does not stop at a period boundary: a week that runs 30 March to 5 April has three
-    visits in it, and a funder's cap is a cap on the week. Allocating inside the invoice instead
-    gave each invoice its own cap, so the same week was funded twice and the agency billed for
-    minutes the contract says nobody pays for.
-    """
-    wanted = {visit.id for visit in visits}
-    if not visits:
-        return []
-    allocated: list[AllocatedVisit] = []
-    max_day = max(v.visit_date for v in visits)
-    for client_id in sorted({visit.client_id for visit in visits}):
-        weeks = sorted(
-            {week_bounds(visit.visit_date) for visit in visits if visit.client_id == client_id}
-        )
-        for week_start, week_end in weeks:
-            whole_week = [
-                visit
-                for visit in visit_store.completed_between(database, start=week_start, end=week_end)
-                if visit.client_id == client_id and visit.visit_date <= max_day
-            ]
-            for item in allocate(whole_week, cap_per_week=cap_per_week, cap_on=cap_on):
-                if item.visit.id in wanted:
-                    allocated.append(item)
-    return sorted(
-        allocated, key=lambda item: (item.visit.visit_date, item.visit.window_start_minute)
-    )
+    """Reserve live claims first. Unbilled deliveries keep chronological priority."""
+    wanted = {v.id for v in visits}
+    result: list[AllocatedVisit] = []
+    for client_id, (start, end) in sorted(
+        {(v.client_id, week_bounds(v.visit_date)) for v in visits}
+    ):
+        client = party_store.get_client(database, client_id)
+        periods: list[tuple[date, date]] = []
+        reserved: dict[str, int] = {}
+        for bill in invoice_visits.live(database, client.reference, start, end):
+            first, last = (
+                date.fromisoformat(bill["period_start"]),
+                date.fromisoformat(bill["period_end"]),
+            )
+            periods.append((first, last))
+            rows = invoice_visits.detail(database, bill["id"], client_id)
+            if rows:
+                held = sum(
+                    r["funded"]
+                    for r in rows
+                    if start.isoformat() <= r["visit_date"] <= end.isoformat()
+                )
+            elif start <= first and last <= end:
+                held = bill["billed"]
+            else:
+                days = legacy_days(database, bill["id"], client_id, first, bill["billed"])
+                if days is None:
+                    raise RuleError(f"{bill['number']}: weekly funded minutes not recorded")
+                held = sum(m for day, m in days.items() if start <= day <= end)
+            if held:
+                reserved[bill["number"]] = held
+        last_wanted = max(v.visit_date for v in visits)
+        used = sum(reserved.values())
+        excess = 0
+        for visit in visit_store.completed_between(database, start=start, end=end, latest=True):
+            day = visit.visit_date
+            if (
+                day > last_wanted
+                or visit.client_id != client_id
+                or any(a <= day <= b for a, b in periods)
+            ):
+                continue
+            minutes = delivered_minutes(visit)
+            cap = cap_per_week if cap_on is None else cap_on(day)
+            funded = minutes if cap is None else min(minutes, max(0, cap - used))
+            used += funded
+            if visit.id in wanted:
+                result.append(AllocatedVisit(visit, funded, minutes - funded))
+                excess += minutes - funded
+        if notices is not None and reserved and excess:
+            held_by = ", ".join(f"{number} holds {amount}" for number, amount in reserved.items())
+            notices.append(
+                f"{client.reference} week of {start}: {held_by} funded minutes, "
+                f"leaving {excess} minutes unfunded on this invoice"
+            )
+    return result
 
 
 def _funded_split(visits: list[Visit], *, cap_per_week: int | None) -> tuple[int, int]:
@@ -276,39 +315,52 @@ def draft_for_funder(
         database, funder, period_start, period_end, tax_bp, tax_reason, description
     )
     charges: dict[date, int] = {}
-    completed = visit_store.completed_between(database, start=period_start, end=period_end)
+    completed = visit_store.completed_between(
+        database, start=period_start, end=period_end, latest=True
+    )
     by_client: dict[str, list[Visit]] = {}
     for visit in completed:
         by_client.setdefault(visit.client_id, []).append(visit)
     lines: list[tuple[ClientBilling, int]] = []
-    subtotal = 0
-    minutes_billed = 0
+    notices: list[str] = []
+    subtotal = minutes_billed = 0
     for client_id, visits in sorted(by_client.items()):
         client = party_store.get_client(database, client_id)
         if client.funder_id != funder.id:
             continue
-        allocated = allocate_across_weeks(database, visits, cap_per_week=None, cap_on=terms.cap_on)
-        funded = sum(item.funded_minutes for item in allocated)
-        unfunded = sum(item.unfunded_minutes for item in allocated)
-        daily = _charges_by_day(database, funder, allocated)
-        amount = sum(daily.values())
-        for day, cents in daily.items():
-            charges[day] = charges.get(day, 0) + cents
-        if funded == 0 and unfunded == 0:
-            continue
-        lines.append(
-            (
-                ClientBilling(
-                    client_reference=client.reference,
-                    visits=len(visits),
-                    funded_minutes=funded,
-                    unfunded_minutes=unfunded,
-                ),
-                amount,
-            )
+        allocated = allocate_across_weeks(
+            database, visits, cap_per_week=None, cap_on=terms.cap_on, notices=notices
         )
-        subtotal += amount
-        minutes_billed += funded
+        groups: dict[int, list[AllocatedVisit]] = {}
+        for item in allocated:
+            rate = rate_store.rate_on(
+                database,
+                rate_store.FUNDER_SCHEDULE,
+                funder.id,
+                item.visit.visit_date,
+                fallback_cents=funder.hourly_rate_cents,
+            )
+            groups.setdefault(rate, []).append(item)
+        for rate, group in groups.items():
+            funded = amount = 0
+            for item in group:
+                # Attribute the line's rounded cents to their own tax and retention days.
+                day = item.visit.visit_date
+                funded += item.funded_minutes
+                running = charge_for(funded, rate)
+                charges[day] = charges.get(day, 0) + running - amount
+                amount = running
+            unfunded = sum(item.unfunded_minutes for item in group)
+            if funded or unfunded:
+                lines.append(
+                    (
+                        ClientBilling(client.reference, funded, unfunded, rate, tuple(group)),
+                        amount,
+                    )
+                )
+                subtotal += amount
+                minutes_billed += funded
+    terms = replace(terms, notice=" ".join(notices), by_rate=True)
     tax = _share(charges, terms.tax_on)
     return InvoiceDraft(
         lines=tuple(lines),

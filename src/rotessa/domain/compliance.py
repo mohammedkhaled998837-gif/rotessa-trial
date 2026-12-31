@@ -3,7 +3,7 @@
 Every number here already exists somewhere else in the tool: the cover report
 knows which visits were planned and which happened, the medication record knows
 which doses were answered, the plan register knows which reviews are overdue,
-and the invoices know what is unfunded. What was missing is the page that puts
+and delivered visits show what exceeds the cap. What was missing is the page that puts
 them together, because the questions are asked together.
 
 The summary never invents a rate. Where a figure is a share, it is basis points
@@ -16,15 +16,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.domain import complaint_reports, money_reports, reports
+from rotessa.domain import complaint_reports, funding, reports
 from rotessa.domain import coverage as cover_service
 from rotessa.domain import credentials as credential_service
 from rotessa.domain import incidents as incident_service
 from rotessa.domain import medication as med_service
 from rotessa.domain import peep as peep_service
 from rotessa.domain.timeframe import week_bounds
-from rotessa.errors import InputError
+from rotessa.errors import InputError, RuleError
+from rotessa.store import parties, pricing, visits
 from rotessa.store.database import Database
+from rotessa.store.records import Visit
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +43,7 @@ class ComplianceSummary:
     doses_due: int
     doses_answered: int
     reviews_overdue: int
-    unfunded_minutes: int
+    unfunded_minutes: int | None
     complaints_open: int
     incidents_open: int
     credentials_expired: int
@@ -107,7 +109,7 @@ def summarise(database: Database, *, start: date, end: date) -> ComplianceSummar
         doses_due=sum(row.due for row in doses),
         doses_answered=sum(row.recorded for row in doses),
         reviews_overdue=len(reports.reviews_due(database, as_of=end)),
-        unfunded_minutes=money_reports.unfunded_minutes(database, start=start, end=end),
+        unfunded_minutes=_over_cap(database, start, end),
         complaints_open=len(open_complaints),
         incidents_open=len(open_incidents),
         credentials_expired=clearances["expired"],
@@ -122,3 +124,22 @@ def summarise(database: Database, *, start: date, end: date) -> ComplianceSummar
 def weeks_covered(start: date, end: date) -> int:
     """Distinct rota weeks the period touches, so a rate per week is honest."""
     return ((week_bounds(end)[0] - week_bounds(start)[0]).days // 7) + 1
+
+
+def _over_cap(database: Database, start: date, end: date) -> int | None:
+    """Include earlier deliveries in the opening week even if neither month has a bill."""
+    monday = week_bounds(start)[0]
+    by_client: dict[str, list[Visit]] = {}
+    for visit in visits.completed_between(database, start=monday, end=end):
+        by_client.setdefault(visit.client_id, []).append(visit)
+    excess = 0
+    for client_id, group in by_client.items():
+        client = parties.get_client(database, client_id)
+        funder = parties.get_funder(database, client.funder_id)
+        terms = pricing.for_period(database, funder, monday, end)
+        try:
+            allocated = funding.allocate(group, cap_per_week=None, cap_on=terms.cap_on)
+        except RuleError:
+            return None
+        excess += sum(a.unfunded_minutes for a in allocated if a.visit.visit_date >= start)
+    return excess

@@ -22,7 +22,7 @@ def insert_pay_line(database: Database, line: PayLine) -> None:
     database.execute(
         "INSERT INTO pay_lines "
         "(id, carer_id, period_start, period_end, visits, minutes, amount_cents, created_at, "
-        "created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "created_by, correction_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             line.id,
             line.carer_id,
@@ -33,11 +33,13 @@ def insert_pay_line(database: Database, line: PayLine) -> None:
             line.amount_cents,
             coerce.store_instant(line.created_at),
             line.created_by,
+            line.correction_id,
         ),
     )
 
 
 def pay_line_to_record(row: RowLike) -> PayLine:
+    fields = dict(row)
     return PayLine(
         id=str(row["id"]),
         carer_id=str(row["carer_id"]),
@@ -48,6 +50,10 @@ def pay_line_to_record(row: RowLike) -> PayLine:
         amount_cents=int(str(row["amount_cents"])),
         created_at=coerce.instant(str(row["created_at"]), column="pay_lines.created_at"),
         created_by=str(row["created_by"]),
+        correction_id=fields.get("correction_id"),
+        corrected_on=coerce.maybe_day(fields.get("posted_on"), column="pay_corrections.posted_on"),
+        visit_id=fields.get("visit_id"),
+        rate_cents=fields.get("rate_cents"),
         paid_on=coerce.maybe_day(row["paid_on"], column="pay_lines.paid_on"),
         paid_by=None if row["paid_by"] is None else str(row["paid_by"]),
         payment_reference=(
@@ -78,12 +84,18 @@ def void_pay_lines(
     return len(rows)
 
 
+_WITH_CORRECTIONS = """
+    SELECT p.*, c.posted_on, c.visit_id, c.rate_cents
+    FROM pay_lines p LEFT JOIN pay_corrections c ON c.id = p.correction_id
+"""
+
+
 def pay_lines_for_period(
     database: Database, *, period_start: date, period_end: date
 ) -> list[PayLine]:
     rows = database.query_all(
-        "SELECT * FROM pay_lines WHERE period_start = ? AND period_end = ? "
-        "AND voided_at IS NULL ORDER BY carer_id",
+        _WITH_CORRECTIONS + "WHERE period_start = ? AND period_end = ? "
+        "AND voided_at IS NULL ORDER BY carer_id, c.posted_on, p.rowid",
         (period_start.isoformat(), period_end.isoformat()),
     )
     return [pay_line_to_record(row) for row in rows]
@@ -187,7 +199,7 @@ def covering_between(database: Database, *, start: date, end: date) -> list[PayL
     weekly run that straddles the window's edge counts as covering it.
     """
     rows = database.query_all(
-        "SELECT * FROM pay_lines WHERE voided_at IS NULL "
+        "SELECT * FROM pay_lines WHERE voided_at IS NULL AND correction_id IS NULL "
         "AND period_start <= ? AND period_end >= ? ORDER BY period_start, carer_id",
         (end.isoformat(), start.isoformat()),
     )
@@ -239,8 +251,9 @@ def pay_lines_in(database: Database, *, start: date, end: date) -> list[PayLine]
     be paid inside it.
     """
     rows = database.query_all(
-        "SELECT * FROM pay_lines WHERE voided_at IS NULL "
-        "AND period_start >= ? AND period_end <= ? ORDER BY period_start, carer_id",
+        _WITH_CORRECTIONS + "WHERE voided_at IS NULL "
+        "AND period_start >= ? AND period_end <= ? "
+        "ORDER BY period_start, carer_id, c.posted_on, p.rowid",
         (start.isoformat(), end.isoformat()),
     )
     return [pay_line_to_record(row) for row in rows]
@@ -257,7 +270,8 @@ def paid_without_visits(database: Database, *, start: date, end: date) -> list[R
         "SELECT id AS pay_line_id, carer_id AS carer, period_start AS period_start, "
         "period_end AS period_end, amount_cents AS amount "
         "FROM pay_lines WHERE period_start >= ? AND period_start <= ? AND voided_at IS NULL "
-        "AND visits = 0 AND amount_cents > 0 ORDER BY period_start, carer_id",
+        "AND correction_id IS NULL AND visits = 0 AND amount_cents > 0 "
+        "ORDER BY period_start, carer_id",
         (coerce.store_day(start), coerce.store_day(end)),
     )
 
@@ -274,6 +288,7 @@ def overlapping_periods(database: Database) -> list[Row]:
         "a.amount_cents + b.amount_cents AS paid "
         "FROM pay_lines a JOIN pay_lines b ON b.carer_id = a.carer_id AND b.id > a.id "
         "WHERE a.voided_at IS NULL AND b.voided_at IS NULL "
+        "AND a.correction_id IS NULL AND b.correction_id IS NULL "
         "AND a.period_start <= b.period_end AND b.period_start <= a.period_end "
         "ORDER BY a.carer_id, a.period_start, b.period_start",
     )
@@ -288,7 +303,8 @@ def amount_against_the_rate(database: Database, *, start: date, end: date) -> li
     """
     return database.query_all(
         "SELECT p.id AS pay_line_id, p.carer_id AS carer, c.reference AS carer_reference, "
-        "p.period_end AS period_end, p.minutes AS minutes, p.amount_cents AS amount, "
+        "p.period_start, p.period_end, p.minutes, p.amount_cents AS amount, "
+        "p.correction_id, "
         "c.pay_rate_cents AS base_rate "
         "FROM pay_lines p JOIN carers c ON c.id = p.carer_id "
         "WHERE p.period_start >= ? AND p.period_start <= ? AND p.voided_at IS NULL "
@@ -315,3 +331,18 @@ def paid_after_being_voided(database: Database, *, start: date, end: date) -> li
         "ORDER BY p.period_start, c.reference",
         (coerce.store_day(start), coerce.store_day(end)),
     )
+
+
+def covered_at_close(database: Database, start: date, end: date) -> set[str]:
+    """A later withdrawal cannot leave a previously covered month without a run."""
+    rows = ledger.movements(
+        database,
+        end=end,
+        payroll=True,
+        select="""SELECT p.carer_id FROM movements m JOIN pay_lines p ON p.id = m.id
+                  WHERE p.period_end >= ? AND p.period_start <= ? AND p.correction_id IS NULL
+                    AND m.kind <> 'payment'
+                  GROUP BY p.id HAVING sum(m.direction) > 0""",
+        parameters=(start.isoformat(), end.isoformat()),
+    )
+    return {row["carer_id"] for row in rows}

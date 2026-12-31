@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.visit_during_absence import VisitDuringAbsence
 
@@ -17,7 +17,7 @@ def visit_during_absence_text(report: VisitDuringAbsence) -> str:
             row.visit_id,
             row.carer_reference,
             row.visit_date.isoformat(),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             row.absence_kind,
         ],
     )

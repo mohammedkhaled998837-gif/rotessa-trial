@@ -13,7 +13,7 @@ from rotessa.store import billing as billing_store
 from rotessa.store.database import Database
 from rotessa.store.records import Invoice, InvoiceLine
 from tests.cli_harness import json_ok, run, seed
-from tests.factories import CLIENT_ID, FUNDER_ID, Window
+from tests.factories import CLIENT_ID, FUNDER_ID, Window, a_visit
 
 CLOCK = FrozenClock(datetime(2026, 3, 16, 12, 0, tzinfo=timezone.utc))
 WINDOW: Window = {"start": date(2026, 3, 1), "end": date(2026, 3, 31)}
@@ -83,6 +83,7 @@ def a_pause(database: Database, *, starts_on: date, ends_on: date) -> None:
 def test_a_line_billing_a_paused_period_is_listed(database: Database, seeded: None) -> None:
     an_invoice(database, invoice_id="inv_a", number="INV-P1")
     a_line(database, line_id="lin_a", invoice_id="inv_a")
+    a_visit(database, CLOCK.now(), day_on=date(2026, 3, 5))
     a_pause(database, starts_on=date(2026, 3, 5), ends_on=date(2026, 3, 9))
 
     report = invoice_line_over_pause.invoice_line_over_pause(database, **WINDOW)

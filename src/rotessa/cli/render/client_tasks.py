@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.client_tasks import ClientTaskReport
 
@@ -18,7 +18,7 @@ def client_tasks_text(report: ClientTaskReport) -> str:
             row.client_name,
             row.task,
             str(row.visits),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
         ],
     )
     return f"{body}\n  {report.visits} visits across {report.clients} clients"

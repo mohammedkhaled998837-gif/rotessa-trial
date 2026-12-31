@@ -18,7 +18,7 @@ from datetime import date
 from rotessa.errors import InputError
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
-from rotessa.store import visits as visit_store
+from rotessa.store.care import care_movements
 from rotessa.store.database import Database
 
 
@@ -54,16 +54,13 @@ def carer_cost(database: Database, *, start: date, end: date) -> list[CarerCost]
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         cost[line.carer_id] = cost.get(line.carer_id, 0) + line.amount_cents
     delivered: dict[str, list[int]] = {}
-    for visit in visit_store.completed_between(database, start=start, end=end):
+    for movement in care_movements(database, start=start, end=end):
+        visit = movement.visit
         if visit.carer_id is None:
             continue
         entry = delivered.setdefault(visit.carer_id, [0, 0])
-        entry[0] += (
-            visit.minutes_delivered
-            if visit.minutes_delivered is not None
-            else visit.duration_minutes
-        )
-        entry[1] += 1
+        entry[0] += movement.minutes
+        entry[1] += int(movement.day_on == visit.visit_date and movement.before == 0)
     rows: list[CarerCost] = []
     for carer_id in sorted(set(cost) | set(delivered)):
         carer = carer_store.get(database, carer_id)

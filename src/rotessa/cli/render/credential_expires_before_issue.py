@@ -5,6 +5,7 @@ from __future__ import annotations
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.credential_expires_before_issue import CredentialExpiresBeforeIssueReport
+from rotessa.domain.credentials import label
 
 
 def credential_expires_before_issue_text(report: CredentialExpiresBeforeIssueReport) -> str:
@@ -17,7 +18,7 @@ def credential_expires_before_issue_text(report: CredentialExpiresBeforeIssueRep
             row.issued_on.isoformat(),
             row.expires_on.isoformat(),
             row.carer_reference,
-            row.kind,
+            label(row.kind),
             str(row.days_short),
         ],
     )

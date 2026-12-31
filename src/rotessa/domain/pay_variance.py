@@ -17,10 +17,8 @@ from datetime import date
 
 from rotessa.domain import payroll
 from rotessa.errors import InputError
-from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
-from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
 
@@ -73,22 +71,18 @@ def pay_variance(database: Database, *, start: date, end: date) -> PayVariance:
     rows: list[RunVariance] = []
     for line in pay_line_store.pay_lines_in(database, start=start, end=end):
         carer = carer_store.get(database, line.carer_id)
-        delivered = visit_store.between(
-            database,
-            start=line.period_start,
-            end=line.period_end,
-            states=(VisitState.COMPLETED,),
+        minutes, amount = payroll.expected_pay(
+            database, carer, line.period_start, line.period_end, line.correction_id
         )
-        theirs = [visit for visit in delivered if visit.carer_id == carer.id]
         run = RunVariance(
             carer_reference=carer.reference,
             carer_name=carer.name,
             period_start=line.period_start,
             period_end=line.period_end,
             paid_minutes=line.minutes,
-            delivered_minutes=sum(visit.minutes_delivered or 0 for visit in theirs),
+            delivered_minutes=minutes,
             amount_cents=line.amount_cents,
-            delivered_cents=payroll.pay_for(database, carer, theirs) if theirs else 0,
+            delivered_cents=amount,
         )
         if run.gap_minutes or run.gap_cents:
             rows.append(run)

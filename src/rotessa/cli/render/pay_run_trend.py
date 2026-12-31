@@ -2,15 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_run_trend import PayRunTrend
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    sign = "-" if minutes < 0 else ""
-    return f"{sign}{abs(minutes) // 60}.{abs(minutes) % 60:02d}"
 
 
 def pay_run_trend_text(report: PayRunTrend) -> str:
@@ -23,7 +17,7 @@ def pay_run_trend_text(report: PayRunTrend) -> str:
             row.month_start.isoformat()[:7],
             str(row.runs),
             str(row.carers),
-            _hours(row.minutes),
+            signed_hours(row.minutes),
             money(row.voided_cents),
             money(row.amount_cents),
             money(row.average_cents),

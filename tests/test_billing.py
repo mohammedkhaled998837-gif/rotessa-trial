@@ -236,7 +236,11 @@ def test_a_completed_visit_needs_minutes_and_moves_once(database: Database, seed
         updated_at=now,
     )
     visit_store.insert(database, visit)
-    visit_service.start(database, CLOCK, visit_id=visit.id, actor="carer")
+    with pytest.raises(RuleError, match="scheduled day"):
+        visit_service.start(database, CLOCK, visit_id=visit.id, actor="carer")
+    visit_service.start(
+        database, CLOCK, visit_id=visit.id, actor="carer", at=now.replace(day=2, hour=9)
+    )
     completed = visit_service.complete(
         database, CLOCK, visit_id=visit.id, actor="carer", minutes_delivered=45
     )

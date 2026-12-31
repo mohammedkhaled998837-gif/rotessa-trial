@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.funder_hours_share import FunderHoursShare
 
@@ -16,7 +16,7 @@ def funder_hours_share_text(report: FunderHoursShare) -> str:
         lambda row: [
             row.funder_reference,
             str(row.visits),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             f"{report.share_bp(row) / 100:.1f}%",
         ],
     )

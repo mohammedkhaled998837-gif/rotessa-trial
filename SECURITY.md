@@ -8,7 +8,7 @@ observed. A first response is targeted within five working days.
 
 ## Dependency audit scope
 
-The audit covers the runtime set: what `pip install rotessa` pulls in, which is
+The audit covers the runtime dependencies of the local installation, including
 `structlog` and its own requirements. It is run by `pip-audit` through
 `scripts/audit_runtime.py` in CI, and it fails the build when an advisory lands on something a user installs.
 

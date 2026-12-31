@@ -2,16 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, percent
+from rotessa.cli.render.base import listing, percent, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.carer_hours_gap import CarerHoursGap
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    sign = "-" if minutes < 0 else ""
-    counted = abs(minutes)
-    return f"{sign}{counted // 60}.{counted % 60:02d}"
 
 
 def carer_hours_gap_text(report: CarerHoursGap) -> str:
@@ -22,13 +15,13 @@ def carer_hours_gap_text(report: CarerHoursGap) -> str:
         ["Month", "Contracted", "Delivered", "Gap", "Short"],
         lambda row: [
             row.month_start.isoformat()[:7],
-            _hours(row.contracted_minutes),
-            _hours(row.delivered_minutes),
-            _hours(row.gap_minutes),
+            signed_hours(row.contracted_minutes),
+            signed_hours(row.delivered_minutes),
+            signed_hours(row.gap_minutes),
             percent(row.gap_bp),
         ],
     )
-    return f"{body}\n  {_hours(report.gap_minutes)} hours between the promise and the work"
+    return f"{body}\n  {signed_hours(report.gap_minutes)} hours between the promise and the work"
 
 
 def carer_hours_gap_csv(report: CarerHoursGap) -> str:

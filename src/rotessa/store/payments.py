@@ -14,6 +14,7 @@ from rotessa.specs.enums import PaymentMethod
 from rotessa.store import coerce, ledger
 from rotessa.store.database import Database
 from rotessa.store.records import Payment
+from rotessa.store.refunds import NET_RECEIPTS
 
 
 def record_payment(database: Database, payment: Payment) -> None:
@@ -148,8 +149,8 @@ def _collection(database: Database, start: date, end: date, *, by_month: bool) -
         end=end,
         select=f"""
         SELECT {group}, sum(kind = 'invoice') AS invoices, sum(billed) AS invoiced,
-               sum(CASE WHEN kind = 'payment' THEN -amount ELSE 0 END) AS collected
-        FROM movements WHERE kind IN ('invoice','void','credit','payment')
+               sum(CASE WHEN kind IN ('payment','refund') THEN -amount ELSE 0 END) AS collected
+        FROM movements WHERE kind IN ('invoice','void','credit','payment','refund')
         GROUP BY {group} ORDER BY {group}
     """,
     )
@@ -206,14 +207,22 @@ def repeated_payments(database: Database, *, start: date, end: date) -> list[Row
 
 
 def taken_on_void_invoices(database: Database, *, start: date, end: date) -> list[Row]:
-    """Flag a receipt on a withdrawn invoice unless it predates the withdrawal."""
+    """Report unmatched receipts except late entries already applied to a replacement."""
     return database.query_all(
         "SELECT p.id AS payment_id, i.number AS invoice, f.reference AS funder, "
         "p.received_on AS received_on, p.amount_cents AS amount, p.method AS method "
         "FROM payments p JOIN invoices i ON i.id = p.invoice_id "
         "JOIN funders f ON f.id = i.funder_id "
+        f"JOIN {NET_RECEIPTS} cash ON cash.invoice_id = i.id AND cash.held <> 0 "
         "WHERE p.received_on BETWEEN ? AND ? AND i.state = 'void' "
-        "AND (i.voided_on IS NULL OR p.received_on >= i.voided_on) "
+        # A bank receipt entered after withdrawal for an earlier day reduces
+        # the replacement directly. It was never held when the bill was voided.
+        "AND NOT EXISTS (SELECT 1 FROM invoices replacement "
+        "JOIN audit_log a ON a.entity_id = i.id AND a.action = 'invoice.void' "
+        "WHERE p.received_on < i.voided_on AND p.created_at >= a.ts "
+        "AND replacement.funder_id = i.funder_id AND replacement.id <> i.id "
+        "AND replacement.period_start = i.period_start AND replacement.period_end = i.period_end "
+        "AND replacement.issued_on >= i.voided_on AND replacement.state <> 'void') "
         "ORDER BY p.received_on, i.number",
         (coerce.store_day(start), coerce.store_day(end)),
     )

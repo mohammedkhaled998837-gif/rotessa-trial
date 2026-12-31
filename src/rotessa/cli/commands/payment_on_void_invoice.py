@@ -15,7 +15,7 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     parser = common.add_window(
         actions,
         "payment-on-void-invoice",
-        "which payments were taken against an invoice that was withdrawn",
+        "withdrawn invoices with unmatched receipts",
         handle_payment_on_void_invoice,
     )
     common.add_csv(parser)

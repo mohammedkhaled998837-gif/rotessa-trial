@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.client_hours_trend import ClientHoursTrend
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def client_hours_trend_text(report: ClientHoursTrend) -> str:
@@ -21,10 +16,13 @@ def client_hours_trend_text(report: ClientHoursTrend) -> str:
         lambda row: [
             row.client_reference,
             row.month_start.isoformat()[:7],
-            _hours(row.delivered_minutes),
+            signed_hours(row.delivered_minutes),
         ],
     )
-    return f"{body}\n  {_hours(report.delivered_minutes)} delivered across {report.clients} clients"
+    return (
+        f"{body}\n  {signed_hours(report.delivered_minutes)} delivered"
+        f" across {report.clients} clients"
+    )
 
 
 def client_hours_trend_csv(report: ClientHoursTrend) -> str:

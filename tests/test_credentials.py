@@ -111,7 +111,7 @@ def test_a_lapsed_dbs_stops_a_carer_being_offered(desk: Database) -> None:
     available, refused = coverage.candidates(desk, visit)
 
     assert available == []
-    assert refused[0].reason == "their dbs clearance lapsed on 2026-03-15"
+    assert refused[0].reason == "their background check clearance lapsed on 2026-03-15"
 
 
 def test_a_lapsed_dbs_stops_a_carer_being_assigned_by_name(desk: Database) -> None:

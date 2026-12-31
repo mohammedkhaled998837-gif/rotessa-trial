@@ -20,14 +20,16 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 from typing import Any
 
-from rotessa.clock import UTC
-from rotessa.domain.timeframe import format_clock, week_bounds
+from rotessa.clock import UTC, day_of
+from rotessa.domain.carer_hours_gap import contract_minutes
+from rotessa.domain.timeframe import format_clock
 from rotessa.errors import InputError
 from rotessa.specs.enums import CarerStatus, ClientStatus, VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import contacts as contact_store
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
+from rotessa.store import visit_reports
 from rotessa.store import visits as visit_store
 from rotessa.store.coerce import day, instant
 from rotessa.store.database import Database
@@ -178,10 +180,11 @@ def missed(database: Database, *, start: date, end: date) -> list[MissedVisit]:
     return result
 
 
-def utilisation(database: Database, *, start: date, end: date) -> list[UtilisationRow]:
+def utilisation(
+    database: Database, *, start: date, end: date, zone: tzinfo = UTC
+) -> list[UtilisationRow]:
     """Delivered minutes per carer over the weeks the window covers."""
     _validate(start, end)
-    weeks = _weeks_in(start, end)
     completed = visit_store.completed_between(database, start=start, end=end)
     delivered: dict[str, tuple[int, int]] = {}
     for visit in completed:
@@ -200,19 +203,17 @@ def utilisation(database: Database, *, start: date, end: date) -> list[Utilisati
         rows.append(
             UtilisationRow(
                 carer_reference=carer.reference,
-                contracted_minutes=carer.contracted_minutes_per_week * weeks,
+                contracted_minutes=contract_minutes(
+                    carer.contracted_minutes_per_week,
+                    day_of(carer.created_at, zone=zone),
+                    start,
+                    end,
+                ),
                 delivered_minutes=minutes,
                 visits=count,
             )
         )
     return rows
-
-
-def _weeks_in(start: date, end: date) -> int:
-    """Whole or partial weeks the window touches, counted as distinct weeks."""
-    first = week_bounds(start)[0]
-    last = week_bounds(end)[0]
-    return ((last - first).days // 7) + 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,17 +301,7 @@ def without_notes(database: Database, *, start: date, end: date) -> list[Unnoted
     rather than a judgement about the carer.
     """
     _validate(start, end)
-    rows = database.query_all(
-        "SELECT v.id, c.reference AS client_reference, "
-        "  ca.reference AS carer_reference, v.visit_date, v.window_start_minute, "
-        "  v.window_end_minute, v.minutes_delivered "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
-        "  LEFT JOIN carers ca ON ca.id = v.carer_id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.state = 'completed' "
-        "  AND NOT EXISTS (SELECT 1 FROM visit_notes n WHERE n.visit_id = v.id) "
-        "ORDER BY v.visit_date, v.window_start_minute",
-        (start.isoformat(), end.isoformat()),
-    )
+    rows = visit_reports.without_notes(database, start, end)
     return [
         UnnotedVisit(
             visit_id=str(row["id"]),

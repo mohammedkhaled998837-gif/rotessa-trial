@@ -1,11 +1,4 @@
-"""The refunds sent back against an invoice that was voided.
-
-A void invoice is one the agency withdrew: nothing is owed on it, so nothing is returned against it
-either. A refund on one sends money out for a bill that no longer exists, and the cash report counts
-it as a return of money that was never owed.
-
-A refund counts when it went back in the window and its invoice is void.
-"""
+"""Refunds left unmatched on withdrawn invoices."""
 
 from __future__ import annotations
 

@@ -20,7 +20,7 @@ def client_billing_text(report: ClientBillingReport) -> str:
             money(row.rate_cents),
         ],
     )
-    hours = signed_hours(report.minutes).replace(".", "h ") + "m"
+    hours = signed_hours(report.minutes).replace(":", "h ") + "m"
     return f"{body}\n  {hours} billed for {money(report.amount_cents)}"
 
 

@@ -11,7 +11,7 @@ def refund_on_void_invoice_text(report: RefundOnVoidInvoiceReport) -> str:
     """By the day the money went back."""
     body = listing(
         report.rows,
-        "No money goes back against a void invoice.",
+        "No unmatched refunds on withdrawn invoices.",
         ["Refunded", "Invoice", "Funder", "Amount", "Reason"],
         lambda row: [
             row.refunded_on.isoformat(),

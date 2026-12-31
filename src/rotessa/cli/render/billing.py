@@ -57,7 +57,7 @@ def invoice_payload(
         "refunded_cents": refunded_cents,
         "carried_cents": carried_cents,
         "pricing": terms.payload() if terms is not None else None,
-        "pricing_notice": "" if terms else "original pricing terms not recorded",
+        "pricing_notice": terms.notice if terms else "original pricing terms not recorded",
         "net_paid_cents": sum(p.amount_cents for p in payments) - refunded_cents,
         "due_cents": due_cents,
         "net_tax_cents": tax_after_credits(
@@ -109,6 +109,8 @@ def invoice_text(
     if terms is None:
         out.append("  original pricing terms not recorded")
     else:
+        if terms.notice:
+            out.append(f"  {terms.notice}")
         if terms.replaces_number:
             out.append(f"  replaces {terms.replaces_number}")
         if terms.tax_reason:
@@ -118,9 +120,10 @@ def invoice_text(
     if invoice.issued_on and invoice.due_on:
         out.append(f"  issued {invoice.issued_on.isoformat()}, due {invoice.due_on.isoformat()}")
     for line in lines:
+        rate = f"at {money(line.rate_cents)} per hour  " if terms and terms.by_rate else ""
         marker = "" if line.funded else "  (unfunded)"
         out.append(
-            f"  {line.client_reference}  {line.minutes:>5} min  "
+            f"  {line.client_reference}  {line.minutes:>5} min  {rate}"
             f"{money(line.amount_cents):>12}  {line.description}{marker}"
         )
     out.append(f"  {'subtotal':>28} {money(invoice.subtotal_cents):>12}")

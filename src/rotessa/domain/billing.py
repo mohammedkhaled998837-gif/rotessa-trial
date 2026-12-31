@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 from rotessa.domain import arrears
 from rotessa.domain.base import Clock, InputError, RuleError, journal, new_id
-from rotessa.domain.funding import ClientBilling, draft_for_funder, effective_rate
+from rotessa.domain.funding import ClientBilling, draft_for_funder
 
 # The invoice page and the tax report both read this share; it is re-exported here because
 # callers have always found it beside the builder.
@@ -20,7 +20,7 @@ from rotessa.domain.timeline import refuse_future
 from rotessa.specs.enums import InvoiceState
 from rotessa.specs.transitions import INVOICE_MOVES, require_transition
 from rotessa.store import billing as billing_store
-from rotessa.store import billing_reports, pricing
+from rotessa.store import billing_reports, invoice_visits, pricing
 from rotessa.store import notices as notice_store
 from rotessa.store import parties as party_store
 from rotessa.store.coerce import store_instant
@@ -108,6 +108,15 @@ def build_invoice(
         pricing.save(database, invoice.id, draft.terms)
         position = 0
         for billing, amount in draft.lines:
+            for item in billing.allocations:
+                invoice_visits.save(
+                    database,
+                    invoice.id,
+                    item.visit.id,
+                    item.funded_minutes,
+                    item.unfunded_minutes,
+                    billing.rate_cents,
+                )
             # A line with no minutes in it is not a line: the table refuses one,
             # and a client whose care was all unfunded has nothing to charge.
             if billing.funded_minutes > 0:
@@ -117,9 +126,7 @@ def build_invoice(
                     invoice_id=invoice.id,
                     position=position,
                     billing=billing,
-                    rate_cents=effective_rate(
-                        billing.funded_minutes, amount, fallback_cents=funder.hourly_rate_cents
-                    ),
+                    rate_cents=billing.rate_cents,
                     amount_cents=amount,
                     funded=True,
                     description=(
@@ -135,7 +142,7 @@ def build_invoice(
                     invoice_id=invoice.id,
                     position=position,
                     billing=billing,
-                    rate_cents=funder.hourly_rate_cents,
+                    rate_cents=billing.rate_cents,
                     amount_cents=0,
                     funded=False,
                     description=(
@@ -158,6 +165,7 @@ def build_invoice(
                 "period": f"{period_start.isoformat()}..{period_end.isoformat()}",
                 "total_cents": invoice.total_cents,
                 "pricing": draft.terms.payload(),
+                "pricing_notice": draft.terms.notice,
             },
         )
         return invoice
@@ -190,7 +198,7 @@ def _add_line(
             position=position,
             client_reference=billing.client_reference,
             description=description,
-            visits=billing.visits,
+            visits=billing.visits if funded else billing.unfunded_visits,
             minutes=billing.funded_minutes if funded else billing.unfunded_minutes,
             rate_cents=rate_cents,
             amount_cents=amount_cents,

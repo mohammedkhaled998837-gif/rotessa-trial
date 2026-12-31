@@ -38,7 +38,7 @@ class CollectionRate:
 
 
 def collection_rate(database: Database, *, start: date, end: date) -> list[CollectionRate]:
-    """Cash received and signed billing during the same window, by funder."""
+    """Net cash and signed billing during the same window, by funder."""
     _check_window(start, end)
     return [
         CollectionRate(
@@ -65,7 +65,7 @@ class CashGap:
 
 
 def cash_gap(database: Database, *, start: date, end: date) -> list[CashGap]:
-    """Month by month, what was billed against what arrived.
+    """Month by month, compare net billing with receipts less refunds.
 
     The cash view reports the two movements and leaves the subtraction to the reader.
     The subtraction is the working-capital question: a month that billed more than it
@@ -77,7 +77,7 @@ def cash_gap(database: Database, *, start: date, end: date) -> list[CashGap]:
         CashGap(
             month_start=month.month_start,
             invoiced_cents=month.invoiced_cents,
-            received_cents=month.received_cents,
+            received_cents=month.net_cents,
         )
         for month in months
     ]

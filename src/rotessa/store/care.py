@@ -11,6 +11,7 @@ from datetime import date
 
 from rotessa.store import visits
 from rotessa.store.database import Database
+from rotessa.store.deliveries import EDITS
 from rotessa.store.records import Visit
 
 
@@ -41,29 +42,8 @@ def care_movements(database: Database, *, start: date, end: date) -> list[CareMo
     Invoice and pay builders continue to read the current completed visit.
     """
     rows = database.query_all(
-        """
-        WITH edits AS (
-            SELECT a.id, a.entity_id AS visit_id,
-                   coalesce(json_extract(a.detail_json, '$.on'), date(a.ts)) AS posted,
-                   json_extract(a.detail_json, '$.before') AS prior,
-                   json_extract(a.detail_json, '$.after') AS corrected
-            FROM audit_log a JOIN visits v ON v.id = a.entity_id
-            WHERE a.entity = 'visit' AND a.action = 'visit.correct_minutes'
-              AND (EXISTS (
-                  SELECT 1 FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
-                  JOIN clients c ON c.reference = l.client_reference
-                  JOIN audit_log w ON w.entity_id = i.id AND w.entity = 'invoice'
-                  WHERE c.id = v.client_id AND v.visit_date BETWEEN i.period_start AND i.period_end
-                    AND i.issued_on IS NOT NULL AND w.action = 'invoice.void' AND w.id < a.id
-              ) OR EXISTS (
-                  SELECT 1 FROM pay_lines p JOIN audit_log w
-                    ON w.entity_id = p.period_start || '..' || p.period_end
-                  WHERE p.carer_id = v.carer_id
-                    AND v.visit_date BETWEEN p.period_start AND p.period_end
-                    AND p.voided_at IS NOT NULL AND w.entity = 'pay_period'
-                    AND w.action = 'pay.void' AND w.id < a.id
-              ))
-        ), entries AS (
+        EDITS
+        + """, entries AS (
             SELECT v.id AS visit_id, v.visit_date AS posted, 0 AS prior,
                    coalesce((SELECT prior FROM edits WHERE visit_id = v.id ORDER BY id LIMIT 1),
                             v.minutes_delivered, v.duration_minutes) AS corrected

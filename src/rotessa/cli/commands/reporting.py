@@ -291,7 +291,7 @@ def handle_missed(ctx: CliContext, args: argparse.Namespace) -> int:
 
 
 def handle_utilisation(ctx: CliContext, args: argparse.Namespace) -> int:
-    rows = reports.utilisation(ctx.database, start=args.start, end=args.end)
+    rows = reports.utilisation(ctx.database, start=args.start, end=args.end, zone=ctx.clock.zone())
     text = render.table(
         ["Carer", "Visits", "Delivered", "Contracted", "Utilisation"],
         [

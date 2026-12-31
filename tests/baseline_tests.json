@@ -107,6 +107,7 @@
     "test_contract_terms.py": 5,
     "test_contract_timeline.py": 7,
     "test_contract_week.py": 7,
+    "test_correction_pay.py": 6,
     "test_coverage.py": 20,
     "test_credential_due.py": 5,
     "test_credential_expires_before_issue.py": 5,
@@ -199,6 +200,7 @@
     "test_integrity.py": 5,
     "test_interest.py": 6,
     "test_invoice_after_contract.py": 6,
+    "test_invoice_checks.py": 9,
     "test_invoice_due_before_issued.py": 5,
     "test_invoice_duplicate_period.py": 4,
     "test_invoice_issued_early.py": 6,
@@ -260,6 +262,7 @@
     "test_overlaps.py": 8,
     "test_own_day_terms.py": 21,
     "test_pack.py": 14,
+    "test_paid_invoice_correction.py": 5,
     "test_parser_registry.py": 3,
     "test_patterns.py": 10,
     "test_pause_days.py": 5,
@@ -355,6 +358,7 @@
     "test_safeguarding_actions.py": 5,
     "test_service.py": 8,
     "test_settings_consumed.py": 9,
+    "test_shared_week.py": 1,
     "test_short_visit_report.py": 9,
     "test_short_visits.py": 6,
     "test_skill_gap.py": 6,
@@ -451,5 +455,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2919
+  "total": 2940
 }

@@ -1,8 +1,9 @@
 """The clearances with no certificate number.
 
-A DBS check or a right-to-work has a number on it, and the number is what an inspector asks for when
-the certificate itself is in a folder somewhere. A clearance recorded without one cannot be checked
-against the issuing body, so the file says the carer is cleared and nothing can prove it.
+A background check or a right-to-work has a number on it, and the number is what an inspector
+asks for when the certificate itself is in a folder somewhere. A clearance recorded without one
+cannot be checked against the issuing body, so the file says the carer is cleared and nothing
+can prove it.
 
 A credential counts when it carries no reference number.
 """

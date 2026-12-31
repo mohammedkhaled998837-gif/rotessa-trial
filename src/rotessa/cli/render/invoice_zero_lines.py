@@ -11,7 +11,7 @@ def invoice_zero_lines_text(report: InvoiceZeroLines) -> str:
     """By invoice number."""
     body = listing(
         report.rows,
-        "Every invoice line bills something.",
+        "Every funded line has a charge.",
         ["Invoice", "Funder", "Client", "Minutes", "Money"],
         lambda row: [
             row.number,
@@ -21,7 +21,7 @@ def invoice_zero_lines_text(report: InvoiceZeroLines) -> str:
             money(row.amount_cents),
         ],
     )
-    return f"{body}\n  {report.lines} invoice lines bill nothing"
+    return f"{body}\n  {report.lines} funded invoice lines bill nothing"
 
 
 def invoice_zero_lines_csv(report: InvoiceZeroLines) -> str:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.visit_lengths import LengthShape
 
@@ -16,7 +16,7 @@ def visit_lengths_text(shape: LengthShape) -> str:
         lambda band: [
             band.band,
             str(band.visits),
-            f"{band.minutes // 60}.{band.minutes % 60:02d}",
+            signed_hours(band.minutes),
             f"{shape.share_bp(band) / 100:.1f}%",
         ],
     )

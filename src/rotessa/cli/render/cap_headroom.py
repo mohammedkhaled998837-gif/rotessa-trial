@@ -2,16 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.cap_headroom import CapHeadroom
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    sign = "-" if minutes < 0 else ""
-    counted = abs(minutes)
-    return f"{sign}{counted // 60}.{counted % 60:02d}"
 
 
 def cap_headroom_text(report: CapHeadroom) -> str:
@@ -23,9 +16,11 @@ def cap_headroom_text(report: CapHeadroom) -> str:
         lambda row: [
             row.funder_reference,
             str(row.clients),
-            "-" if row.funded_minutes_per_week is None else _hours(row.funded_minutes_per_week),
-            _hours(row.planned_minutes_per_week),
-            "-" if row.headroom_minutes is None else _hours(row.headroom_minutes),
+            "-"
+            if row.funded_minutes_per_week is None
+            else signed_hours(row.funded_minutes_per_week),
+            signed_hours(row.planned_minutes_per_week),
+            "-" if row.headroom_minutes is None else signed_hours(row.headroom_minutes),
             "-" if row.headroom_cents is None else money(row.headroom_cents),
         ],
     )

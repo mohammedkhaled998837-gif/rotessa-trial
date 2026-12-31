@@ -2,7 +2,7 @@
 
 The expiring and lapsed reports both read the credentials that exist. A carer with no credential
 row at all is invisible to them: nothing is expiring and nothing has lapsed, so the compliance
-reports read clean while the carer has never had a DBS or a right-to-work recorded.
+reports read clean while the carer has never had a background check or a right-to-work recorded.
 
 A carer counts when their record is active and no credential of any kind is held.
 """

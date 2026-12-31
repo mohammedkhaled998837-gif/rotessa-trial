@@ -6,6 +6,35 @@ All notable changes to Rotessa are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.137.0] - 2026-12-31
+
+### Added
+
+- A visit can be corrected after its carer has been paid. The paid run stays, and the next run
+  carries a dated line for the difference at the visit day's pay rate. Migration 37 stores it.
+- A bill can be withdrawn once its receipts are refunded, so a paid visit can be corrected and
+  billed again. `visit correct` and `invoice void` name the steps and the amount held.
+- `visit start --at` writes up a visit whose start nobody typed on the day.
+
+### Changed
+
+- An invoice line carries one hourly rate and rounds once. Issued invoices keep their figures.
+- The weekly cap counts the funded minutes of every live invoice of that week, whichever was
+  built first, and the invoice names the one that used them.
+- `visit start` refuses a day other than the visit's own.
+- Hours in text tables read as hours and minutes, 31:15 for 1,875 minutes. JSON and CSV are
+  unchanged.
+- Clearances say background check. The old `dbs` code is still accepted.
+- Collection reports count receipts less refunds.
+
+### Fixed
+
+- The checks on invoice amounts, invoice minutes, care pauses, pay rates, contract rates, visit
+  lengths and withdrawn invoices no longer report correct records.
+- Contracted hours count the days of the window and start with the carer's contract.
+- The compliance report counts unfunded care before it is billed.
+- The first steps of the README run in the order given.
+
 ## [0.136.0] - 2026-12-31
 
 ### Added
@@ -3149,9 +3178,9 @@ time (`rotessa imported from /tmp/prove-before/<tag>/src/rotessa/__init__.py`):
   schema version and a SHA-256 per file. A non-empty directory is refused unless
   `--force` is passed, so one month's pack never silently replaces another's.
 - Carer clearances: `credential add`, `credential list` and `credential expiring`
-  record a DBS check, a right-to-work record or any other dated clearance with
+  record a background check, a right-to-work record or any other dated clearance with
   the day it lapses, keep the one a renewal replaces, and list what has lapsed,
-  what is not on record and what lapses in the next 30 days. A lapsed DBS or
+  what is not on record and what lapses in the next 30 days. A lapsed background check or
   right-to-work record removes the carer from `rota cover` and refuses
   `visit assign` with the date it lapsed, while a lapsed first-aid certificate
   is reported without stopping care, and a carer with no record at all keeps

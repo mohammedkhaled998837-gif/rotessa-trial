@@ -36,6 +36,8 @@ class Pricing:
     replaces_id: str | None = None
     replaces_number: str | None = None
     description: str = ""
+    notice: str = ""
+    by_rate: bool = False
 
     def cap_on(self, day: date) -> int | None:
         return value_on(self.cap, day, "weekly cap")
@@ -53,7 +55,10 @@ class Pricing:
         return value
 
     def payload(self) -> dict[str, object]:
-        return asdict(self)
+        fields = asdict(self)
+        del fields["by_rate"]
+        del fields["notice"]
+        return fields
 
 
 def changes(database: Database, funder_id: str) -> list[Row]:
@@ -129,8 +134,17 @@ def save(database: Database, invoice_id: str, terms: Pricing) -> None:
     schedule = json.dumps([terms.tax, terms.retention, terms.cap], separators=(",", ":"))
     database.execute(
         """INSERT INTO invoice_pricing
-           (invoice_id, replaces_id, schedule, tax_reason, description) VALUES (?, ?, ?, ?, ?)""",
-        (invoice_id, terms.replaces_id, schedule, terms.tax_reason, terms.description),
+           (invoice_id, replaces_id, schedule, tax_reason, description, notice, by_rate)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (
+            invoice_id,
+            terms.replaces_id,
+            schedule,
+            terms.tax_reason,
+            terms.description,
+            terms.notice,
+            terms.by_rate,
+        ),
     )
 
 
@@ -151,6 +165,8 @@ def for_invoice(database: Database, invoice_id: str) -> Pricing | None:
         replaces_id=row["replaces_id"],
         replaces_number=row["number"],
         description=row["description"],
+        notice=row["notice"],
+        by_rate=bool(row["by_rate"]),
     )
 
 

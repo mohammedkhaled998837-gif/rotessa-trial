@@ -5,10 +5,10 @@ from __future__ import annotations
 import argparse
 
 from rotessa.cli.commands import common
+from rotessa.cli.commands.credentials import credential_kind
 from rotessa.cli.context import CliContext
 from rotessa.cli.render import credential_missing as view_render
 from rotessa.domain import credential_missing as missing_rules
-from rotessa.specs.enums import CredentialKind
 
 
 def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -16,7 +16,12 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     parser = actions.add_parser(
         "credential-missing", help="which active carers have no document of a kind on record"
     )
-    parser.add_argument("--kind", type=common.enum_type(CredentialKind, "kind"), required=True)
+    parser.add_argument(
+        "--kind",
+        type=credential_kind,
+        help="document kind, for example background-check",
+        required=True,
+    )
     common.add_json(parser)
     common.add_csv(parser)
     parser.set_defaults(handler=handle_credential_missing)

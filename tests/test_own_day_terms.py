@@ -276,7 +276,7 @@ def test_v35_upgrade_records_known_values_only_from_migration(
     # Local January 1 is still December 31 in the UTC audit log.
     book.env.setenv("ROTESSA_NOW", "2027-01-01T00:01:00+02:00")
     result = book.read("db", "migrate")
-    assert result["applied"] == [36]
+    assert result["applied"] == [36, 37]
     assert result["term_notices"] == [
         "FUN-001: retention and weekly cap history not recorded before 2027-01-01",
         "default tax history not recorded before 2027-01-01",

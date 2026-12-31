@@ -1,18 +1,12 @@
-"""The invoice lines whose money is not their minutes at their own rate.
-
-A line is minutes times a rate, and the amount is the product. A line whose amount is something
-else was edited by hand or keyed from a different rate, and the funder adding the page up gets a
-different figure from the one the line claims.
-
-A line counts when its invoice period starts in the window, the invoice is not void, and the amount
-is not the minutes at the rate.
-"""
+"""Check funded charges, legacy daily pricing and uncharged minutes."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.funding import charge_for, effective_rate
+from rotessa.domain.invoice_history_rates import legacy_charge
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
@@ -29,9 +23,7 @@ class LineAmountMismatch:
     rate_cents: int
     amount_cents: int
 
-    @property
-    def expected_cents(self) -> int:
-        return round(self.minutes * self.rate_cents / 60)
+    expected_cents: int
 
     @property
     def difference_cents(self) -> int:
@@ -61,16 +53,34 @@ def invoice_line_amount_mismatch(
     database: Database, *, start: date, end: date
 ) -> LineAmountMismatchReport:
     """Which invoice lines do not match their own minutes at their rate."""
-    rows = [
-        LineAmountMismatch(
-            line_id=str(row["line_id"]),
-            number=str(row["number"]),
-            funder_reference=str(row["funder"]),
-            client_reference=str(row["client_reference"]),
-            minutes=int(row["minutes"]),
-            rate_cents=int(row["rate_cents"]),
-            amount_cents=int(row["amount"]),
-        )
-        for row in billing_reports.line_amount_against_its_rate(database, start=start, end=end)
-    ]
+    rows = []
+    for row in billing_reports.line_amount_against_its_rate(database, start=start, end=end):
+        expected = charge_for(row["minutes"], row["rate_cents"]) if row["funded"] else 0
+        if row["funded"] and row["client_id"]:
+            old = legacy_charge(
+                database,
+                row["invoice_id"],
+                row["client_id"],
+                row["funder_id"],
+                date.fromisoformat(row["period_start"]),
+                row["minutes"],
+            )
+            if (
+                old is not None
+                and effective_rate(row["minutes"], old, fallback_cents=0) == row["rate_cents"]
+            ):
+                expected = old
+        if expected != row["amount"]:
+            rows.append(
+                LineAmountMismatch(
+                    line_id=row["line_id"],
+                    number=row["number"],
+                    funder_reference=row["funder"],
+                    client_reference=row["client_reference"],
+                    minutes=row["minutes"],
+                    rate_cents=row["rate_cents"],
+                    amount_cents=row["amount"],
+                    expected_cents=expected,
+                )
+            )
     return LineAmountMismatchReport(rows=tuple(rows))

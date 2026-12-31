@@ -52,6 +52,7 @@ def handle_start(ctx: CliContext, args: argparse.Namespace) -> int:
         visit_id=args.visit_id,
         actor=ctx.require_actor(),
         allow_late=args.late,
+        at_minute=args.at,
     )
     return _emit_visit(ctx, visit)
 

@@ -1,12 +1,12 @@
 """The visits delivered by a carer whose clearance had lapsed.
 
-A DBS certificate has an expiry on the record, and the agency's own rule is that nobody works with
-vulnerable adults on a lapsed one. A visit delivered after that date is care given by somebody the
-file says is not cleared to give it. The clearance reports say a certificate has lapsed and the rota
-says the visit happened; this joins the two.
+A background check certificate has an expiry on the record, and the agency's own rule is that
+nobody works with vulnerable adults on a lapsed one. A visit delivered after that date is care
+given by somebody the file says is not cleared to give it. The clearance reports say a
+certificate has lapsed and the rota says the visit happened; this joins the two.
 
-A visit counts when it was delivered in the window and the clearance in force for that carer on that
-day had already expired.
+A visit counts when it was delivered in the window and the clearance in force for that carer on
+that day had already expired.
 """
 
 from __future__ import annotations

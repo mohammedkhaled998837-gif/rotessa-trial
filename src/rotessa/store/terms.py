@@ -14,6 +14,7 @@ from sqlite3 import Row
 
 from rotessa.store import coerce
 from rotessa.store.database import Database
+from rotessa.store.deliveries import CLOSED_VISITS
 from rotessa.store.rows import RowLike
 
 _COLUMNS = (
@@ -122,9 +123,9 @@ def changes_between(database: Database, *, start: date, end: date) -> list[Row]:
 def delivered_minutes_by_funder(database: Database, *, start: date, end: date) -> dict[str, int]:
     """Minutes actually delivered for each funder's clients in a window."""
     rows = database.query_all(
-        "SELECT c.funder_id AS funder_id, SUM(v.minutes_delivered) AS minutes "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.minutes_delivered IS NOT NULL "
+        CLOSED_VISITS + "SELECT c.funder_id AS funder_id, SUM(v.reported_minutes) AS minutes "
+        "FROM closed_visits v JOIN clients c ON c.id = v.client_id "
+        "WHERE v.visit_date BETWEEN ?1 AND ?2 AND v.reported_minutes IS NOT NULL "
         "GROUP BY c.funder_id",
         (coerce.store_day(start), coerce.store_day(end)),
     )

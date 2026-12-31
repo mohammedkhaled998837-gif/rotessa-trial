@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.carer_overtime import CarerOvertime
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def _share(value: float | None) -> str:
@@ -25,15 +20,15 @@ def carer_overtime_text(report: CarerOvertime) -> str:
         ["Carer", "Booked", "Contracted", "Over", "Share"],
         lambda row: [
             row.carer_reference,
-            _hours(row.booked_minutes),
-            _hours(row.contracted_minutes),
-            _hours(row.over_minutes),
+            signed_hours(row.booked_minutes),
+            signed_hours(row.contracted_minutes),
+            signed_hours(row.over_minutes),
             _share(row.over_share),
         ],
     )
     return (
         f"{body}\n  {report.carers} carers are over their contract by "
-        f"{_hours(report.over_minutes)} across {report.weeks} weeks"
+        f"{signed_hours(report.over_minutes)} across {report.weeks} weeks"
     )
 
 

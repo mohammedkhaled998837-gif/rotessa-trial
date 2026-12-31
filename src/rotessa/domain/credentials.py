@@ -9,7 +9,7 @@ rota off the road. So a carer with no row is reported as *missing* and left
 alone, while a carer whose row has run out is refused, because that is a lapse
 the agency can see and act on.
 
-The second is that only the clearances the law turns on block work: a DBS check
+The second is that only the clearances the law turns on block work: a background check
 and a right to work. A first-aid certificate that lapsed is worth chasing and
 worth reporting, and it is not a reason to leave an elderly client unvisited.
 """
@@ -55,8 +55,10 @@ class CredentialState:
     state: str
 
 
-def label(kind: CredentialKind) -> str:
+def label(kind: CredentialKind | str) -> str:
     """A kind as a person writes it: ``right to work``, not ``right_to_work``."""
+    if kind == CredentialKind.DBS:
+        return "background check"
     return str(kind).replace("_", " ")
 
 

@@ -7,7 +7,7 @@ the only number they share is the minute that was actually worked.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from rotessa.domain import rates
@@ -15,7 +15,9 @@ from rotessa.domain.base import Clock, InputError, RuleError, journal, new_id
 from rotessa.domain.funding import charge_for, delivered_minutes
 from rotessa.domain.parties import require_carer
 from rotessa.domain.timeline import refuse_future
+from rotessa.money import round_half_away
 from rotessa.store import carers as carer_store
+from rotessa.store import pay_corrections
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store import rates as rate_store
 from rotessa.store import visits as visit_store
@@ -271,7 +273,9 @@ def run_pay(
                 hint="pay lines are created once per period; void the run instead of repeating it",
                 context={"period": f"{period_start.isoformat()}..{period_end.isoformat()}"},
             )
-        completed = visit_store.completed_between(database, start=period_start, end=period_end)
+        completed = visit_store.completed_between(
+            database, start=period_start, end=period_end, latest=True
+        )
         by_carer: dict[str, list[Visit]] = {}
         for visit in completed:
             if visit.carer_id is None:
@@ -295,6 +299,26 @@ def run_pay(
             )
             pay_line_store.insert_pay_line(database, line)
             lines.append(line)
+        for correction in pay_corrections.pending(database, period_end):
+            minutes = correction["minutes"]
+            rate = correction["rate_cents"]
+            line = PayLine(
+                id=new_id("pyl", instant=now),
+                carer_id=correction["carer_id"],
+                period_start=period_start,
+                period_end=period_end,
+                visits=0,
+                minutes=minutes,
+                amount_cents=round_half_away(minutes * rate, 60),
+                created_at=now,
+                created_by=actor,
+                correction_id=correction["id"],
+                corrected_on=date.fromisoformat(correction["posted_on"]),
+                visit_id=correction["visit_id"],
+                rate_cents=rate,
+            )
+            pay_line_store.insert_pay_line(database, line)
+            lines.append(line)
         journal(
             database,
             clock,
@@ -302,7 +326,10 @@ def run_pay(
             action="pay.run",
             entity="pay_period",
             entity_id=f"{period_start.isoformat()}..{period_end.isoformat()}",
-            detail={"carers": len(lines), "period_end": period_end.isoformat()},
+            detail={
+                "carers": len({line.carer_id for line in lines}),
+                "period_end": period_end.isoformat(),
+            },
         )
     return lines
 
@@ -336,18 +363,10 @@ def variance(database: Database, *, period_start: date, period_end: date) -> lis
     """
     _check_period(period_start, period_end)
     lines = _live_run(database, period_start, period_end)
-    completed = visit_store.completed_between(database, start=period_start, end=period_end)
-    by_carer: dict[str, list[Visit]] = {}
-    for visit in completed:
-        if visit.carer_id is None:
-            continue
-        by_carer.setdefault(visit.carer_id, []).append(visit)
     found: list[PayVariance] = []
     for line in lines:
         carer = carer_store.get(database, line.carer_id)
-        visits = by_carer.get(line.carer_id, [])
-        owed = pay_for(database, carer, visits) if visits else 0
-        minutes = sum(delivered_minutes(visit) for visit in visits)
+        minutes, owed = expected_pay(database, carer, period_start, period_end, line.correction_id)
         if owed == line.amount_cents and minutes == line.minutes:
             continue
         found.append(
@@ -361,3 +380,37 @@ def variance(database: Database, *, period_start: date, period_end: date) -> lis
         )
     found.sort(key=lambda row: row.carer_reference)
     return found
+
+
+def expected_pay(
+    database: Database, carer: Carer, start: date, end: date, correction_id: str | None
+) -> tuple[int, int]:
+    """Price the run from its own visits, leaving paid corrections on their separate lines."""
+    if correction_id:
+        minutes, rate = pay_corrections.adjustment(database, correction_id)
+        return minutes, round_half_away(minutes * rate, 60)
+    original = pay_corrections.original_minutes(database, carer.id, start, end)
+    visits = [
+        replace(v, minutes_delivered=original[v.id]) if v.id in original else v
+        for v in visit_store.completed_between(database, start=start, end=end, latest=True)
+        if v.carer_id == carer.id
+    ]
+    return sum(delivered_minutes(v) for v in visits), pay_for(database, carer, visits)
+
+
+def expected_at_rate(
+    database: Database,
+    carer: Carer,
+    start: date,
+    end: date,
+    correction_id: str | None,
+    minutes: int,
+) -> int:
+    """Reprice the same days as payroll, with a fallback for imported lines without visits."""
+    worked, expected = expected_pay(database, carer, start, end, correction_id)
+    if worked or correction_id:
+        return expected
+    rate = rate_store.rate_on(
+        database, rate_store.CARER_SCHEDULE, carer.id, end, fallback_cents=carer.pay_rate_cents
+    )
+    return charge_for(minutes, rate)

@@ -49,12 +49,12 @@ exact period must have an earlier dated withdrawal. An unknown withdrawal date s
 | `pay-per-delivered-hour`, `unit-cost` | Pay movements against delivered minutes |
 
 The text heading and both levels of help identify the basis. CSV and JSON keep their column
-and field names. Time in a text hours column uses hours and minutes. For example, -0.05 is
+and field names. Time in a text hours column uses hours and minutes. For example, -0:05 is
 a reduction of five minutes.
 
 The visit record holds the latest delivered minutes for the next invoice and pay run.
 An edit before the first bill or run corrects that delivery. Once a covering bill or run
-has been withdrawn, the comparison keeps the original minutes and posts the change on the
+has been withdrawn, or the carer has been paid, the comparison keeps the original minutes and posts the change on the
 correction date. The audit entry records the before and after counts. Older entries use the
 recorded UTC date when there is no local day.
 

@@ -40,11 +40,11 @@ Rotessa holds those constraints in one place.
   is applied week by week. Minutes beyond the cap are delivered care that
   cannot be billed, so they appear on the invoice at zero value and in the
   report, never trimmed.
-- **Clearances** - a carer holds a DBS check, a right-to-work record, a
+- **Clearances** - a carer holds a background check, a right-to-work record, a
   first-aid certificate: each one has the day it was issued and the day it
   lapses. `credential expiring` lists what has lapsed, what is not on record and
   what lapses in the next 30 days, worst first, and exits non-zero when
-  something has lapsed. A lapsed DBS or right-to-work record stops that carer
+  something has lapsed. A lapsed background check or right-to-work record stops that carer
   being offered a visit or assigned to one; a lapsed first-aid certificate is
   reported and does not take care off the road. A carer with no record at all
   keeps working, because a paper register has to be typed in before it can be
@@ -159,11 +159,6 @@ Rotessa holds those constraints in one place.
 ## Install
 
 ```bash
-pip install rotessa
-```
-
-
-```bash
 python -m pip install .
 rotessa --help
 ```
@@ -175,6 +170,7 @@ created `0600`, whose location comes from `ROTESSA_DB` or `--db`.
 
 ```bash
 export ROTESSA_DB=./desk.db ROTESSA_ACTOR=coordinator
+export ROTESSA_NOW=2026-03-02T09:00:00Z  # example desk only
 rotessa db init
 
 rotessa funder add --name "City Council" --rate 24.00 --funded-minutes 120
@@ -202,10 +198,9 @@ rotessa visit alternatives "$visit_id"
 
 rotessa med add CLI-0001 --name Metformin --dose 500mg --route oral --at 08:00 \
     --from 2026-03-01
-rotessa med due --on 2026-03-02
-rotessa med record <medication-id> --outcome given --visit "$visit_id"
-
 rotessa visit start "$visit_id"
+rotessa med record "<medication-id>" --outcome given --visit "$visit_id"
+rotessa med due --on 2026-03-02
 rotessa visit complete "$visit_id" --minutes 60
 rotessa funder cap FUN-001 --from 2026-04-01 --funded-minutes 300
 rotessa visit correct "$visit_id" --minutes 55 --reason "Signed sheet shows 55 minutes"
@@ -219,8 +214,11 @@ rotessa funder statement FUN-001 --from 2026-03-01 --to 2026-03-31
 rotessa report compliance --from 2026-03-01 --to 2026-03-31
 rotessa pay run --from 2026-03-01 --to 2026-03-31
 rotessa pay void --from 2026-03-01 --to 2026-03-31 --reason "wrong fortnight"
+unset ROTESSA_NOW
 ```
 
+Use a separate example database and replace `<medication-id>` with the ID from `med add`.
+Start on the scheduled local day. Use `--late` only for a late start on that day.
 The example corrects the only completed visit on 2 March before invoicing or running pay.
 The cap applies per client each week from 1 April. See the
 [correction steps](docs/operations.md#weekly-caps-and-delivered-minutes) for care already billed.

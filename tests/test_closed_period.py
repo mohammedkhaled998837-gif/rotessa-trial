@@ -357,6 +357,7 @@ def test_09_only_the_increase_on_reissue_starts_again(book: Desk) -> None:
     book.read("visit", "complete", first)
     extra = book.visit("2026-03-09")
     book.on("2026-03-09")
+    book.read("visit", "start", extra)
     build = (
         "invoice",
         "build",
@@ -371,7 +372,6 @@ def test_09_only_the_increase_on_reissue_starts_again(book: Desk) -> None:
     book.read("invoice", "issue", number)
     book.on("2026-05-08")
     book.read("invoice", "void", number, "--reason", "missing care")
-    book.read("visit", "start", extra)
     book.read("visit", "complete", extra, "--minutes", "12", "--allow-short")
     replacement = book.read(*build)["number"]
     book.read("invoice", "issue", replacement)
@@ -578,7 +578,7 @@ def test_v34_void_backfill_requires_the_matching_audit_event(
             )
     book.on("2027-03-05")
     migration = book.read("db", "migrate")
-    assert migration["applied"] == [35, 36]
+    assert migration["applied"] == [35, 36, 37]
     assert migration["notices"] == ["unknown: day of void not recorded"]
     assert book.read("db", "migrate")["applied"] == []
     assert book.read("db", "check")["ok"]
@@ -723,8 +723,8 @@ def test_overdue_visit_is_still_open_the_next_morning(book: Desk, desk: str) -> 
     book.on("2026-03-04")
     assert book.read("db", "check")["ok"]
     assert late(4) == [visit_id]
-    book.read("visit", "start", visit_id)
-    book.read("visit", "complete", visit_id)
+    book.refuse("visit", "start", visit_id, message="scheduled day")
+    book.read("visit", "miss", visit_id, "--reason", "no visit on Monday")
     assert late(5) == []
 
 
@@ -897,7 +897,7 @@ def test_a_shorter_replacement_does_not_change_closed_hours_or_margin(book: Desk
         book.capture, "report", "billing-hours", "--from", APRIL[0], "--to", APRIL[1]
     )
     assert status == 0
-    assert "2026-04 -0.05 -1.00 -0.55" in " ".join(table.split())
+    assert "2026-04 -0:05 -1:00 -0:55" in " ".join(table.split())
     margins = book.report("margin", window)
     assert [(r["revenue_cents"], r["cost_cents"]) for r in margins] == [
         (2400, 1500),

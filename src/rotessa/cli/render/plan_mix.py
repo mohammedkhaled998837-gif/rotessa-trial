@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.plan_mix import PlanMix
 
@@ -17,7 +17,7 @@ def plan_mix_text(mix: PlanMix) -> str:
             row.task,
             str(row.clients),
             str(row.visits_a_week),
-            f"{row.minutes_a_week // 60}.{row.minutes_a_week % 60:02d}",
+            signed_hours(row.minutes_a_week),
         ],
     )
     hours = f"{mix.minutes_a_week // 60}h {mix.minutes_a_week % 60:02d}m"

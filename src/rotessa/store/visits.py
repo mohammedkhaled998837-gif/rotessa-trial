@@ -17,6 +17,7 @@ from rotessa.errors import ConflictError, InputError, NotFoundError, RuleError
 from rotessa.specs.enums import VisitState
 from rotessa.store.coerce import day, instant, maybe_instant, store_instant, text_or_none
 from rotessa.store.database import Database
+from rotessa.store.deliveries import at_close
 from rotessa.store.records import Visit
 from rotessa.store.rows import RowLike
 from rotessa.store.sql import (
@@ -210,7 +211,7 @@ def between(
         f"ORDER BY visit_date, window_start_minute{limit_clause(limit)}",
         tuple(parameters),
     )
-    return records(rows, to_record)
+    return at_close(database, records(rows, to_record), end)
 
 
 def carer_day(database: Database, *, carer_id: str, day_on: date) -> list[Visit]:
@@ -276,14 +277,17 @@ def existing_plan_dates(
     return {date.fromisoformat(str(row["visit_date"])) for row in rows}
 
 
-def completed_between(database: Database, *, start: date, end: date) -> list[Visit]:
+def completed_between(
+    database: Database, *, start: date, end: date, latest: bool = False
+) -> list[Visit]:
     """Completed visits in a window, which is what billing and pay read."""
     rows = database.query_all(
         f"SELECT {_COLUMNS} FROM visits WHERE visit_date BETWEEN ? AND ? "
         "AND state = 'completed' ORDER BY visit_date, window_start_minute",
         (start.isoformat(), end.isoformat()),
     )
-    return records(rows, to_record)
+    found = records(rows, to_record)
+    return found if latest else at_close(database, found, end)
 
 
 def first_completed_by_client(database: Database) -> dict[str, date]:

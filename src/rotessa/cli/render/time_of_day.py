@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.time_of_day import DayBand, DayShape
 
@@ -18,7 +18,7 @@ def time_of_day_text(shape: DayShape) -> str:
         lambda band: [
             band.band,
             str(band.visits),
-            f"{band.minutes // 60}.{band.minutes % 60:02d}",
+            signed_hours(band.minutes),
             f"{shape.share_bp(band) / 100:.1f}%",
         ],
     )

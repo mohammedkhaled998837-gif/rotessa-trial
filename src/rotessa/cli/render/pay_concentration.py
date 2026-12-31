@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_concentration import PayConcentration
 
@@ -17,7 +17,7 @@ def pay_concentration_text(report: PayConcentration) -> str:
             row.carer_reference,
             row.carer_name,
             str(row.lines),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.amount_cents),
             f"{report.share_bp(row) / 100:.1f}%",
         ],

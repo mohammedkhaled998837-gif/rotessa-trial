@@ -12,7 +12,7 @@ def visit_duration_mismatch_text(report: VisitDurationMismatchReport) -> str:
     """The earliest first."""
     body = listing(
         report.rows,
-        "Every visit is worth the length of its window.",
+        "Every visit fits within its booked window.",
         ["Client", "Day", "Window", "Window minutes", "Minutes"],
         lambda row: [
             row.client_reference,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.credential_on_duty import CredentialOnDuty
+from rotessa.domain.credentials import label
 
 
 def credential_on_duty_text(report: CredentialOnDuty) -> str:
@@ -17,7 +18,7 @@ def credential_on_duty_text(report: CredentialOnDuty) -> str:
             row.visit_id,
             row.carer_reference,
             row.visit_date.isoformat(),
-            row.kind,
+            label(row.kind),
             row.expired_on.isoformat(),
         ],
     )

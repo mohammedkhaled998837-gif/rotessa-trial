@@ -76,7 +76,10 @@ WITH runs AS (
                 AND earlier.carer_id = p.carer_id))
     ) AS replacement FROM pay_lines p
 ), events AS (
-    SELECT id, CASE WHEN replacement THEN date(created_at) ELSE period_start END AS day_on,
+    SELECT id, CASE WHEN replacement THEN date(created_at)
+           WHEN correction_id IS NOT NULL THEN (SELECT posted_on FROM pay_corrections c
+                                                WHERE c.id = runs.correction_id)
+           ELSE period_start END AS day_on,
            'run' AS kind, 1 AS direction, 0 AS seq FROM runs
     UNION ALL
     SELECT id, date(voided_at), 'void', -1, 1 FROM pay_lines WHERE voided_at IS NOT NULL

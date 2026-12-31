@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import StorageError
-from rotessa.store import schema_v36
+from rotessa.store import schema_v36, schema_v37
 from rotessa.store.database import Database
 from rotessa.store.schema_v1 import MIGRATION_1_STATEMENTS
 from rotessa.store.schema_v2 import MIGRATION_2_STATEMENTS
@@ -139,6 +139,11 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=35, name="invoice void day", statements=MIGRATION_35_STATEMENTS),
     Migration(
         version=36, name="dated invoice terms", statements=schema_v36.MIGRATION_36_STATEMENTS
+    ),
+    Migration(
+        version=37,
+        name="corrections and funded visits",
+        statements=schema_v37.MIGRATION_37_STATEMENTS,
     ),
 )
 

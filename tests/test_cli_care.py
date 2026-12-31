@@ -241,7 +241,9 @@ def test_a_lapsed_clearance_is_reported_and_stops_the_cover(
     )
     assert status == 1
     assert covered["assigned"] == 0
-    assert covered["uncovered"][0]["reason"] == "their dbs clearance lapsed on 2026-02-28"
+    assert (
+        covered["uncovered"][0]["reason"] == "their background check clearance lapsed on 2026-02-28"
+    )
 
 
 def test_a_clearance_without_an_end_date_is_an_unusable_request(

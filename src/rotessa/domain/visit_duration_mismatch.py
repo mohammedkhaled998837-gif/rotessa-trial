@@ -1,13 +1,4 @@
-"""The visits whose minutes are not the length of their own window.
-
-A visit carries the window the carer was told and the minutes it is worth. The rota reads the
-window, the pay run and the invoice read the minutes. A record where the two disagree pays for an
-hour the carer was booked for forty-five minutes of, or bills a visit that ran twice as long as the
-diary says.
-
-A visit counts when it falls in the window, it is not cancelled, and its minutes differ from the
-length of its window.
-"""
+"""Find bookings that cannot fit inside the available window."""
 
 from __future__ import annotations
 

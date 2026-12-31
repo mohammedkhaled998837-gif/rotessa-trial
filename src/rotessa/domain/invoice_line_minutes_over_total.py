@@ -1,12 +1,4 @@
-"""The invoices whose lines claim more minutes than the invoice says it billed.
-
-The minutes on the lines are the care the page bills for, and the invoice carries one figure for
-them. Lines that claim more bill for care that was never delivered, and the funder's own count
-disagrees with the total at the bottom of the page.
-
-An invoice counts when its period starts in the window, it is not void, and its lines claim more
-minutes than the invoice carries.
-"""
+"""Check funded line minutes against the invoice header."""
 
 from __future__ import annotations
 

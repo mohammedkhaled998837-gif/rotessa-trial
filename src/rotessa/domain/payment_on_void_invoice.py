@@ -1,7 +1,4 @@
-"""Receipts on or after withdrawal, and receipts needing a void date check.
-
-A receipt recorded late with an earlier bank date was taken on a live claim.
-"""
+"""Receipts left unmatched on withdrawn invoices."""
 
 from __future__ import annotations
 

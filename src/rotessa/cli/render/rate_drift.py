@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.rate_drift import RateDrift
-
-
-def _hours(minutes: int) -> str:
-    """Minutes as hours and minutes, the way a rota is read."""
-    return f"{minutes // 60}.{minutes % 60:02d}"
 
 
 def rate_drift_text(report: RateDrift) -> str:
@@ -20,7 +15,7 @@ def rate_drift_text(report: RateDrift) -> str:
         ["Client", "Hours", "Billed", "Contract", "Drift"],
         lambda row: [
             f"{row.client_name} ({row.client_reference})",
-            _hours(row.minutes),
+            signed_hours(row.minutes),
             "-" if row.billed_per_hour_cents is None else money(row.billed_per_hour_cents),
             money(row.contract_rate_cents),
             "-" if row.drift_cents is None else money(row.drift_cents),
@@ -28,7 +23,7 @@ def rate_drift_text(report: RateDrift) -> str:
     )
     return (
         f"{body}\n  {len(report.under_charged)} clients billed under their contract, "
-        f"{_hours(report.minutes)} hours off the agreed rate"
+        f"{signed_hours(report.minutes)} hours off the agreed rate"
     )
 
 

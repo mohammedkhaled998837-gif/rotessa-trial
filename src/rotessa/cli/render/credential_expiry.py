@@ -5,6 +5,7 @@ from __future__ import annotations
 from rotessa.cli.render.base import listing
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.credential_expiry import CredentialExpiry
+from rotessa.domain.credentials import label
 
 
 def credential_expiry_text(report: CredentialExpiry) -> str:
@@ -17,7 +18,7 @@ def credential_expiry_text(report: CredentialExpiry) -> str:
             month.month_start.isoformat()[:7],
             str(month.documents),
             str(month.carers),
-            "-" if month.worst_kind is None else month.worst_kind,
+            "-" if month.worst_kind is None else label(month.worst_kind),
         ],
     )
     return f"{body}\n  {report.documents} documents run out across the window"

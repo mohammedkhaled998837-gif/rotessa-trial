@@ -9,7 +9,20 @@ from rotessa.cli.commands import common
 from rotessa.cli.context import CliContext
 from rotessa.domain import credentials as credential_service
 from rotessa.domain import parties
+from rotessa.errors import InputError
 from rotessa.specs.enums import CredentialKind
+
+
+def credential_kind(text: str) -> CredentialKind:
+    """Use plain language at the desk and retain the existing storage code."""
+    if text.strip().lower().replace("_", "-").replace(" ", "-") == "background-check":
+        return CredentialKind.DBS
+    try:
+        return CredentialKind.parse(text, field="kind")
+    except InputError as error:
+        raise argparse.ArgumentTypeError(
+            error.message.replace("dbs", "background-check")
+        ) from error
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -18,7 +31,12 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
 
     record = actions.add_parser("add", help="record a clearance on a carer")
     record.add_argument("carer", metavar="REF")
-    record.add_argument("--kind", required=True, type=common.enum_type(CredentialKind, "kind"))
+    record.add_argument(
+        "--kind",
+        required=True,
+        type=credential_kind,
+        help="document kind, for example background-check",
+    )
     record.add_argument("--issued", dest="issued_on", required=True, type=common.iso_date)
     record.add_argument("--expires", dest="expires_on", type=common.iso_date)
     record.add_argument("--reference", default="", help="certificate or check number")

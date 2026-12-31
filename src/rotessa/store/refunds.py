@@ -10,7 +10,9 @@ from rotessa.store import ledger
 from rotessa.store.billing import (
     DISPUTED_SUBQUERY,
     DUE_EXPRESSION,
+    PAID_NET_EXPRESSION,
     PAID_SUBQUERY,
+    REFUNDED_SUBQUERY,
     WRITTEN_OFF_SUBQUERY,
 )
 from rotessa.store.coerce import day, instant, store_day, store_instant
@@ -18,11 +20,6 @@ from rotessa.store.database import Database
 from rotessa.store.records import Refund
 from rotessa.store.rows import RowLike
 from rotessa.store.sql import records
-
-#: What may still be sent back: money received and not already returned. A refund
-#: returns money the agency is holding, so the invoice owes it again afterwards,
-#: which is why this figure is bounded by the payments rather than by the claim.
-REFUNDABLE_EXPRESSION = "max(0, coalesce(p.paid, 0) - coalesce(r.refunded, 0))"
 
 _COLUMNS = "id, invoice_id, amount_cents, reason, refunded_on, created_at, created_by"
 
@@ -82,24 +79,26 @@ def between_with_invoice(database: Database, *, start: date, end: date) -> list[
     )
 
 
-#: Money already sent back on an invoice, joined only where the overpaid figure
-#: is asked for.
-REFUNDED_SUBQUERY = (
-    "(SELECT invoice_id, sum(amount_cents) AS refunded FROM invoice_refunds GROUP BY invoice_id)"
-)
+# Match the whole invoice before filtering individual receipt or refund dates.
+NET_RECEIPTS = f"""(
+    SELECT i.id AS invoice_id, {PAID_NET_EXPRESSION} AS held
+    FROM invoices i
+    LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id
+    LEFT JOIN {REFUNDED_SUBQUERY} r ON r.invoice_id = i.id
+)"""
+
+
+def net_received(database: Database, invoice_id: str) -> int:
+    """Signed cash still on this invoice, independent of credits and disputes."""
+    row = database.query_one(f"SELECT held FROM {NET_RECEIPTS} WHERE invoice_id = ?", (invoice_id,))
+    if row is None:
+        raise NotFoundError("no such invoice", context={"invoice_id": invoice_id})
+    return int(row["held"])
 
 
 def refundable(database: Database, invoice_id: str) -> int:
-    """What may still be sent back: money received less refunds already made."""
-    row = database.query_one(
-        f"SELECT {REFUNDABLE_EXPRESSION} AS refundable FROM invoices i "
-        f"LEFT JOIN {PAID_SUBQUERY} p ON p.invoice_id = i.id "
-        f"LEFT JOIN {REFUNDED_SUBQUERY} r ON r.invoice_id = i.id WHERE i.id = ?",
-        (invoice_id,),
-    )
-    if row is None:
-        raise NotFoundError("no such invoice", context={"invoice_id": invoice_id})
-    return int(str(row["refundable"]))
+    """What may still be sent back to the funder."""
+    return max(0, net_received(database, invoice_id))
 
 
 def balance_after_refund(database: Database, invoice_id: str) -> int:
@@ -197,17 +196,13 @@ def refunded_before_payment(database: Database, *, start: date, end: date) -> li
 
 
 def on_void_invoices(database: Database, *, start: date, end: date) -> list[Row]:
-    """Every refund in a window against an invoice that has been voided.
-
-    A void invoice is one the agency withdrew: nothing is owed on it, so nothing is returned against
-    it either. A refund on one sends money out for a bill that no longer exists, and the cash report
-    counts it as a return of money that was never owed.
-    """
+    """Refunds on withdrawn invoices with unmatched cash."""
     return database.query_all(
         "SELECT r.id AS refund_id, i.number AS number, f.reference AS funder, "
         "r.amount_cents AS amount, r.refunded_on AS refunded_on, r.reason AS reason "
         "FROM invoice_refunds r JOIN invoices i ON i.id = r.invoice_id "
         "JOIN funders f ON f.id = i.funder_id "
+        f"JOIN {NET_RECEIPTS} cash ON cash.invoice_id = i.id AND cash.held <> 0 "
         "WHERE r.refunded_on BETWEEN ? AND ? AND i.state = 'void' "
         "ORDER BY r.refunded_on, i.number",
         (store_day(start), store_day(end)),

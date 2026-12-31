@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
+from rotessa.cli.render.base import listing, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.carer_idle import CarerIdle
 
@@ -20,7 +20,7 @@ def carer_idle_text(report: CarerIdle) -> str:
         ["Carer", "Contracted hours a week"],
         lambda row: [
             row.carer_reference,
-            f"{row.contracted_minutes_per_week // 60}.{row.contracted_minutes_per_week % 60:02d}",
+            signed_hours(row.contracted_minutes_per_week),
         ],
     )
     return (

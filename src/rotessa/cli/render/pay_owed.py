@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
+from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.pay_owed import PayOwed
 
@@ -16,7 +16,7 @@ def pay_owed_text(report: PayOwed) -> str:
         lambda row: [
             row.carer_reference,
             str(row.periods),
-            f"{row.minutes // 60}.{row.minutes % 60:02d}",
+            signed_hours(row.minutes),
             money(row.owed_cents),
             row.oldest_period_end.isoformat(),
             f"{row.waiting_days}d",

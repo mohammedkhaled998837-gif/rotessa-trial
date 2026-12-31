@@ -60,7 +60,7 @@ def pay_missing(database: Database, *, start: date, end: date) -> PayMissing:
         entry = delivered.setdefault(visit.carer_id, [0, 0])
         entry[0] += 1
         entry[1] += visit.minutes_delivered or 0
-    covered = {line.carer_id for line in pay_store.covering_between(database, start=start, end=end)}
+    covered = pay_store.covered_at_close(database, start, end)
 
     rows: list[UnpaidCarer] = []
     for carer_id, (visits, minutes) in delivered.items():

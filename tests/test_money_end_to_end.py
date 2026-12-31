@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from rotessa.cli.main import main
+from tests.desk_day import after_care
 
 
 @pytest.fixture
@@ -130,6 +131,7 @@ def delivered_invoice(capsys: pytest.CaptureFixture[str]) -> str:
         "2026-03-31",
     )
     number = invoice["number"]
+    after_care()
     ok(capsys, "invoice", "issue", number, "--on", "2026-03-16")
     return str(number)
 

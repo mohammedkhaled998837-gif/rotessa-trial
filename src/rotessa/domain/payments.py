@@ -20,7 +20,7 @@ from rotessa.specs.enums import InvoiceState, PaymentMethod
 from rotessa.specs.transitions import INVOICE_MOVES, require_transition
 from rotessa.store import billing as billing_store
 from rotessa.store import credits as credit_store
-from rotessa.store import ledger
+from rotessa.store import instalments, ledger, refunds, write_offs
 from rotessa.store import payments as payment_store
 from rotessa.store.coerce import store_instant
 from rotessa.store.database import Database
@@ -271,24 +271,71 @@ def credits_for(database: Database, number: str) -> list[CreditNote]:
     return credit_store.for_invoice(database, invoice.id)
 
 
+def withdrawal_hint(
+    database: Database, invoice: Invoice, held: int, *, unpaid_run: bool = False
+) -> str:
+    """Give both commands the same route from a receipt to corrected care."""
+    number = invoice.number
+    if held < 0:
+        return (
+            f"Refunds exceed receipts by {format_cents(-held)}. "
+            f"Reconcile invoice history {number} with the bank before withdrawing it."
+        )
+    if invoice.state is InvoiceState.WRITTEN_OFF and not held:
+        return (
+            f"Review invoice write-offs {number} with accounts. "
+            "There is no command to reverse a final write-off."
+        )
+    steps = []
+    if held:
+        steps.append(
+            f"refund the amount held (invoice refund {number} "
+            f"--amount {format_cents(held, grouped=False)} --reason REASON)"
+        )
+    if billing_store.open_disputed(database, invoice.id):
+        steps.append("review the open dispute and use invoice settle before withdrawal")
+    if instalments.total(database, invoice.id):
+        steps.append(f"cancel the old schedule (invoice plan-cancel {number} --reason REASON)")
+    steps.append(f"withdraw the bill (invoice void {number} --reason REASON)")
+    if unpaid_run:
+        steps.append("withdraw the unpaid run (pay void)")
+    steps.extend(
+        [
+            "correct the visit (visit correct)",
+            "build again for the same period (invoice build) and issue it (invoice issue)",
+        ]
+    )
+    if invoice.credited_cents or write_offs.total(database, invoice.id):
+        steps.append("check the reductions carried to the new bill")
+    if held or billing_store.paid_total(database, invoice.id):
+        steps.append("record the receipt on the new bill (invoice pay) up to the amount due")
+    return ", then ".join(steps)
+
+
 def void_invoice(
     database: Database, clock: Clock, *, number: str, actor: str, reason: str
 ) -> Invoice:
     """Cancel an invoice that should never have been raised."""
     if not reason.strip():
         raise InputError("voiding an invoice needs a reason", hint="pass --reason")
-    invoice = billing_store.find_invoice(database, number)
-    if invoice is None:
-        raise InputError("no invoice with that number", context={"number": number})
-    paid = billing_store.paid_total(database, invoice.id)
-    if paid > 0:
-        raise RuleError(
-            "that invoice has payments against it",
-            hint="refund the payment rather than voiding the invoice",
-            context={"number": invoice.number, "paid_cents": paid},
-        )
-    require_transition(invoice.state, InvoiceState.VOID, INVOICE_MOVES, entity="invoice")
     with database.transaction():
+        invoice = billing_store.find_invoice(database, number)
+        if invoice is None:
+            raise InputError("no invoice with that number", context={"number": number})
+        held = refunds.net_received(database, invoice.id)
+        if held or invoice.state is InvoiceState.WRITTEN_OFF:
+            if held > 0:
+                message = f"invoice {number} still holds {format_cents(held)}"
+            elif held < 0:
+                message = f"invoice {number} has excess refunds"
+            else:
+                message = f"invoice {number} was written off and cannot be withdrawn"
+            raise RuleError(
+                message,
+                hint=withdrawal_hint(database, invoice, held),
+                context={"number": number, "paid_cents": held},
+            )
+        require_transition(invoice.state, InvoiceState.VOID, INVOICE_MOVES, entity="invoice")
         billing_store.update_invoice(
             database,
             invoice.id,

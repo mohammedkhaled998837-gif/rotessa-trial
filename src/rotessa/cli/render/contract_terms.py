@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, percent
+from rotessa.cli.render.base import listing, money, percent, signed_hours
 from rotessa.cli.render.collection import csv_text
 from rotessa.domain.contract_terms import ContractBook
 
@@ -11,7 +11,7 @@ def _hours(minutes: int | None) -> str:
     """Minutes as hours and minutes, or a dash when the contract funds no fixed week."""
     if minutes is None:
         return "-"
-    return f"{minutes // 60}.{minutes % 60:02d}"
+    return signed_hours(minutes)
 
 
 def contract_terms_text(report: ContractBook) -> str:
