@@ -3,7 +3,7 @@ What each contract made, month by month. The funder margin report gives one wind
 contract and the margin report gives the agency's own month. Neither shows a contract that
 was profitable last quarter and is not this one: the window averages the two together and
 the agency's month buries it in the other contracts. The first bill belongs beside the care.
-Later corrections appear in the month they were posted.
+Later corrections appear in the month they were posted. The billing is without sales tax.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
+from rotessa.store import net_billing
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
 
@@ -56,7 +56,7 @@ def funder_margin_trend(database: Database, *, start: date, end: date) -> Funder
             context={"field": "to", "value": end.isoformat()},
         )
     billed: dict[tuple[str, date], int] = {}
-    for month, funder, amount in billing_store.billed_by_funder_month(
+    for month, funder, amount in net_billing.net_by_funder_month(
         database, start=start, end=end, by_care=True
     ):
         key = (funder, date(int(month[:4]), int(month[5:7]), 1))

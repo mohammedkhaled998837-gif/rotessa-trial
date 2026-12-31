@@ -12,7 +12,7 @@ def billing_lag_text(report: BillingLag) -> str:
     body = listing(
         report.rows,
         "No billing in the window.",
-        ["Contract", "Invoices", "Median", "Worst", "Billed"],
+        ["Contract", "Invoices", "Median", "Worst", "Billed with tax"],
         lambda row: [
             row.funder_reference,
             str(row.invoices),

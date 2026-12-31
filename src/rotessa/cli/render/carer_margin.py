@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.unpaid_care import unpaid_care_line
 from rotessa.domain.carer_margin import CarerMargins
 
 
@@ -23,7 +24,8 @@ def carer_margin_text(report: CarerMargins) -> str:
     )
     return (
         f"{body}\n  {signed_hours(report.delivered_minutes)} hours delivered, "
-        f"{money(report.margin_cents)} left over the pay"
+        f"{money(report.margin_cents)} left over the pay\n"
+        f"{unpaid_care_line(report.unfunded_minutes)}"
     )
 
 

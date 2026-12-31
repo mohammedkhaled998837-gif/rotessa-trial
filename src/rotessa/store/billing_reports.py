@@ -11,11 +11,11 @@ from __future__ import annotations
 from datetime import date
 from sqlite3 import Row
 
-from rotessa.domain.tax_share import tax_after_credits
 from rotessa.store import ledger
 from rotessa.store.billing import INVOICE_COLUMNS, to_record
 from rotessa.store.coerce import day
 from rotessa.store.database import Database
+from rotessa.store.net_billing import CREDITS, credit_tax
 from rotessa.store.records import Invoice
 from rotessa.store.sql import records
 
@@ -53,35 +53,6 @@ def unfunded_by_care(database: Database, *, start: date, end: date) -> list[Row]
     )
 
 
-def _credit_tax(row: Row) -> int:
-    """Tax change from one note, preserving rounding across multiple periods."""
-    basis = row["subtotal_cents"] + row["tax_cents"]
-    after = row["credits_to_date"]
-    before = after + row["amount"]
-    return tax_after_credits(
-        basis_cents=basis, tax_cents=row["tax_cents"], credited_cents=after
-    ) - tax_after_credits(basis_cents=basis, tax_cents=row["tax_cents"], credited_cents=before)
-
-
-# Run the window over all notes before filtering to the requested months.
-# A note in an earlier month can already have consumed a rounding cent.
-_CREDITS = """
-    SELECT m.*, i.subtotal_cents, i.tax_cents,
-           (SELECT CASE WHEN count(DISTINCT l.client_reference) = 1
-                        THEN min(l.client_reference) ELSE 'Unallocated' END
-            FROM invoice_lines l WHERE l.invoice_id = i.id) AS client,
-           c.credits_to_date
-    FROM movements m JOIN invoices i ON i.id = m.invoice_id
-    JOIN (
-        SELECT id, sum(amount_cents) OVER (
-            PARTITION BY invoice_id ORDER BY issued_on, id
-            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-        ) AS credits_to_date FROM credit_notes
-    ) c ON c.id = m.event_id
-    WHERE m.kind = 'credit'
-"""
-
-
 def _line_totals(
     database: Database, start: date, end: date, *, by_funder: bool = False
 ) -> dict[tuple[date, str], list[int]]:
@@ -111,12 +82,12 @@ def _line_totals(
         ]
         for row in rows
     }
-    for row in ledger.movements(database, start=start, end=end, select=_CREDITS):
+    for row in ledger.movements(database, start=start, end=end, select=CREDITS):
         key = (
             date.fromisoformat(row["month"] + "-01"),
             str(row["funder" if by_funder else "client"]),
         )
-        totals.setdefault(key, [0, 0, 0])[2] += row["amount"] - _credit_tax(row)
+        totals.setdefault(key, [0, 0, 0])[2] += row["amount"] - credit_tax(row)
     return totals
 
 
@@ -174,9 +145,9 @@ def tax_by_month(
         str(row["month"]): [int(row[k]) for k in ("subtotal", "tax", "total", "issues")]
         for row in rows
     }
-    for row in ledger.movements(database, start=start, end=end, select=_CREDITS):
+    for row in ledger.movements(database, start=start, end=end, select=CREDITS):
         entry = counted.setdefault(row["month"], [0, 0, 0, 0])
-        tax = _credit_tax(row)
+        tax = credit_tax(row)
         entry[0] += row["amount"] - tax
         entry[1] += tax
         entry[2] += row["amount"]

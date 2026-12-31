@@ -12,7 +12,7 @@ def write_off_share_text(report: WriteOffShare) -> str:
     body = listing(
         report.months,
         "No months in the window.",
-        ["Month", "Write-offs", "Written off", "Billed", "Share"],
+        ["Month", "Write-offs", "Written off", "Billed with tax", "Share"],
         lambda month: [
             month.month_start.isoformat()[:7],
             str(month.write_offs),
@@ -23,7 +23,7 @@ def write_off_share_text(report: WriteOffShare) -> str:
     )
     return (
         f"{body}\n  {money(report.written_off_cents)} written off against "
-        f"{money(report.billed_cents)} billed"
+        f"{money(report.billed_cents)} billed with tax"
     )
 
 

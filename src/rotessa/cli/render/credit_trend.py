@@ -12,7 +12,7 @@ def credit_trend_text(trend: CreditTrend) -> str:
     body = listing(
         trend.months,
         "No months in the window.",
-        ["Month", "Notes", "Credited", "Billed", "Share"],
+        ["Month", "Notes", "Credited", "Billed with tax", "Share"],
         lambda month: [
             month.month_start.isoformat()[:7],
             str(month.notes),

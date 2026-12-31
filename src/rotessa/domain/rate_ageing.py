@@ -5,7 +5,8 @@ makes the day of the last change a fact worth asking about, and it is the one no
 A contract that has paid the same hour for two years is a contract nobody has been back to, and
 a carer on the same pay for as long is a conversation nobody has had.
 
-Read the money by month of care. Later billing corrections follow their own dates.
+Read the money by month of care and without sales tax, which no hourly rate earns.
+Later billing corrections follow their own dates.
 """
 
 from __future__ import annotations
@@ -15,9 +16,9 @@ from datetime import date
 
 from rotessa.errors import InputError
 from rotessa.money import round_half_away
-from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
 from rotessa.store import carers as carer_store
+from rotessa.store import net_billing
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
 from rotessa.store.database import Database
@@ -92,7 +93,7 @@ def rate_ageing(database: Database, *, start: date, end: date, side: str = "fund
 
 def funder_rate_ageing(database: Database, *, start: date, end: date) -> RateAgeing:
     """What each contract pays an hour, how long that rate has stood and what it billed."""
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end, by_care=True))
+    billed = net_billing.net_by_funder(database, start=start, end=end, by_care=True)
     changed = rate_store.last_change_by(database, rate_store.FUNDER_SCHEDULE)
     rows = [
         StaleRate(

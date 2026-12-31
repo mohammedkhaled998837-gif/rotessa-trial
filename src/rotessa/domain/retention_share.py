@@ -6,7 +6,8 @@ is a cash-flow problem the agency can plan for, and ten percent of a small one i
 margin gone until the money is released.
 
 The money held is what is still retained on the day the report is read and the billing is what
-was issued in the window, because those are the two figures the records carry. A funder who
+was issued in the window, because those are the two figures the records carry. Retention is taken
+on the charges before tax, so the billing beside it is without tax as well. A funder who
 retained nothing in the window keeps their row with a zero, which is the answer a review wants
 from them.
 """
@@ -18,7 +19,7 @@ from datetime import date
 
 from rotessa.domain import money_views
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
+from rotessa.store import net_billing
 from rotessa.store.database import Database
 
 
@@ -64,7 +65,7 @@ def retention_share(database: Database, *, start: date, end: date) -> RetentionS
         row.funder_reference: row.amount_cents
         for row in money_views.retention_by_funder(database, as_of=end)
     }
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end))
+    billed = net_billing.net_by_funder(database, start=start, end=end)
     rows = [
         FunderRetention(
             funder_reference=reference,

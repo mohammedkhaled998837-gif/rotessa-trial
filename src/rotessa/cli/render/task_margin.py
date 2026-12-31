@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rotessa.cli.render.base import listing, money, signed_hours
 from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.unpaid_care import unpaid_care_line
 from rotessa.domain.task_margin import TaskMargins
 
 
@@ -21,7 +22,10 @@ def task_margin_text(report: TaskMargins) -> str:
             "-" if row.margin_per_hour_cents is None else money(row.margin_per_hour_cents),
         ],
     )
-    return f"{body}\n  {money(report.margin_cents)} left across the kinds of care"
+    return (
+        f"{body}\n  {money(report.margin_cents)} left across the kinds of care"
+        f"\n{unpaid_care_line(report.unfunded_minutes)}"
+    )
 
 
 def task_margin_csv(report: TaskMargins) -> str:

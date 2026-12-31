@@ -4,7 +4,8 @@ A margin says whether the work pays; a cash gap says when the money arrives. Nei
 says whether the agency survives losing one funder, which is the question a board
 asks about a contract that has quietly grown. The shares here are read from the
 invoices a window issued, and they are counted in basis points so that adding three
-of them up cannot drift by a rounding step.
+of them up cannot drift by a rounding step. The billing is without sales tax: a tax
+rate says nothing about how much of the agency's income a contract is.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
+from rotessa.store import net_billing
 from rotessa.store.database import Database
 
 
@@ -108,7 +109,9 @@ def concentration(database: Database, *, start: date, end: date) -> Concentratio
     contract's share of the year is concerned.
     """
     _check_window(start, end)
-    billed, shares = _shares(billing_store.billed_by_funder(database, start=start, end=end))
+    billed, shares = _shares(
+        list(net_billing.net_by_funder(database, start=start, end=end).items())
+    )
     return Concentration(billed_cents=billed, shares=shares)
 
 
@@ -131,9 +134,7 @@ def concentration_by_month(
             if first.month == 12
             else date(first.year, first.month + 1, 1)
         )
-    for month, reference, amount in billing_store.billed_by_funder_month(
-        database, start=start, end=end
-    ):
+    for month, reference, amount in net_billing.net_by_funder_month(database, start=start, end=end):
         by_month.setdefault(month, []).append((reference, amount))
     months: list[ConcentrationMonth] = []
     for month, pairs in sorted(by_month.items()):

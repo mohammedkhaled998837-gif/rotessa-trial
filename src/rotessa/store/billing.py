@@ -377,14 +377,12 @@ def billed_by_funder_month(
     start: date,
     end: date,
     before_credits: bool = False,
-    by_care: bool = False,
 ) -> list[tuple[str, str, int]]:
     """The same figure a month at a time, as (month, funder, billed)."""
     rows = ledger.movements(
         database,
         start=start,
         end=end,
-        by_care=by_care,
         select="""SELECT month, funder, sum(billed) AS total FROM movements
         WHERE direction != 0 OR (kind = 'credit' AND NOT ?)
         GROUP BY month, funder ORDER BY month, total DESC, funder""",

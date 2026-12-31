@@ -7,6 +7,9 @@ busiest and still be the one that earns least over what it costs to deliver.
 The value is the delivered minutes at the rate the client's contract pays and the cost is the same
 minutes at the carer's rate, so the two sides are the same care read twice rather than two different
 measures.
+
+All of that care is valued at the contract rate, the part above the funded hours included, so the
+figure is above the margin on the bills whenever a cap was passed. The report says by how many hours.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
+from rotessa.domain.unfunded_cost import unfunded_minutes
 from rotessa.errors import InputError
 from rotessa.store import care as care_store
 from rotessa.store.database import Database
@@ -46,6 +50,8 @@ class TaskMargins:
     """Every kind of care delivered in the window, the thinnest hour first."""
 
     rows: tuple[TaskMargin, ...]
+    #: Care above the funded hours on the bills for the window. It is valued here all the same.
+    unfunded_minutes: int = 0
 
     @property
     def margin_cents(self) -> int:
@@ -82,6 +88,7 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
         for task, (minutes, billed, pay) in counted.items()
     ]
     return TaskMargins(
+        unfunded_minutes=unfunded_minutes(database, start=start, end=end),
         rows=tuple(
             sorted(
                 rows,
@@ -91,5 +98,5 @@ def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
                     row.task,
                 ),
             )
-        )
+        ),
     )

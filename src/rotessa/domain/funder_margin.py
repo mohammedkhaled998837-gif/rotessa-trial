@@ -7,6 +7,7 @@ care it buys is delivered by bank carers at a bank rate.
 
 The first invoice and the cost of delivered care share a care window. Later
 withdrawals, credits and replacements affect the months they are posted in.
+Sales tax is not the agency's money, so the billing here is without it.
 """
 
 from __future__ import annotations
@@ -16,8 +17,8 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.errors import InputError
-from rotessa.store import billing as billing_store
 from rotessa.store import care as care_store
+from rotessa.store import net_billing
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
 
@@ -71,7 +72,7 @@ def funder_margin(database: Database, *, start: date, end: date) -> FunderMargin
             "the window ends before it starts",
             context={"field": "to", "value": end.isoformat()},
         )
-    billed = dict(billing_store.billed_by_funder(database, start=start, end=end, by_care=True))
+    billed = net_billing.net_by_funder(database, start=start, end=end, by_care=True)
     pay: dict[str, int] = {}
     minutes: dict[str, int] = {}
     rates = DayRates(database)

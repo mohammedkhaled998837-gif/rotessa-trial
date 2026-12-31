@@ -12,7 +12,7 @@ def credit_share_text(report: CreditShare) -> str:
     body = listing(
         report.funders,
         "No credits or billing in the window.",
-        ["Funder", "Notes", "Credited", "Billed", "Share"],
+        ["Funder", "Notes", "Credited", "Billed with tax", "Share"],
         lambda row: [
             row.funder_reference,
             str(row.notes),
@@ -23,7 +23,7 @@ def credit_share_text(report: CreditShare) -> str:
     )
     return (
         f"{body}\n  {money(report.credited_cents)} credited against "
-        f"{money(report.billed_cents)} billed"
+        f"{money(report.billed_cents)} billed with tax"
     )
 
 

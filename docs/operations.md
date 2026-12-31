@@ -733,7 +733,8 @@ rotessa report retention-share --from 2026-01-01 --to 2026-06-30
 ```
 
 Each funder's retained money against the billing issued in the window, with the share, the
-heaviest first. The retained figure is what is still held on the last day of the window.
+heaviest first. The retained figure is what is still held on the last day of the window. Retention
+is taken before tax, so the billing beside it is without tax.
 
 Two thousand pounds in dispute is a query on one contract and a threat to another:
 
@@ -868,8 +869,9 @@ Which length of visit pays is a pricing question the rate per hour hides:
 rotessa report visit-value --from 2026-03-01 --to 2026-03-31
 ```
 
-Each length band's visits, what they billed at the funder's rate, what they cost in pay and
-what the margin came to an hour. A fifteen minute call carries the same journey and handover
+Each length band's visits, what their booked time is worth at the funder's rate, what it cost in pay
+and what the margin came to an hour. The line underneath says how many hours on the bills are above
+the funded hours, which nobody pays for. A fifteen minute call carries the same journey and handover
 as an hour, and this is where that shows.
 
 Care given beyond a cap is money the agency paid and never asked for:
@@ -919,7 +921,8 @@ rotessa report funder-margin --from 2026-01-01 --to 2026-06-30
 ```
 
 Each funder's billing against the pay of the care delivered to its clients, with the margin
-and its share, best first. The first bill and the cost of visits use the month of care.
+and its share, best first. The billing is without sales tax in every margin report.
+The first bill and the cost of visits use the month of care.
 Later corrections count when posted.
 
 What each client is worth is a different question from what they cost:
@@ -1148,7 +1151,7 @@ rotessa report concentration --from 2026-01-01 --to 2026-06-30 --by-month
 ```
 
 The window is the invoices' own issue dates, so an invoice issued in April for March's
-care is April's revenue. Each funder's share is integer basis points of the window's
+care is April's revenue. Sales tax is left out. Each funder's share is integer basis points of the window's
 billing, and the two figures underneath are the biggest funder's share and the share of
 the three biggest together - the two numbers a board asks for when one contract has
 quietly grown. `--by-month` reads the same shares a month at a time and keeps a month
@@ -2198,7 +2201,8 @@ still be the one that earns least over what it costs to deliver.
 
 The value is the delivered minutes at the rate the client's contract pays and the cost is the same
 minutes at the carer's rate, so the two sides are the same care read twice rather than two different
-measures. The thinnest hour comes first.
+measures. All delivered care is valued, also above the funded hours, and the line underneath says how
+many hours on the bills nobody pays for. The thinnest hour comes first.
 
 ## What an hour of a client's care leaves
 
@@ -2254,8 +2258,9 @@ rota each one carries. Neither says what a carer's own work earns: a carer on a 
 clients are on a low contract can cost the agency money every week and never appear anywhere.
 
 The value is the delivered minutes at the rate the client's contract pays and the cost is the same
-minutes at the carer's rate, so both sides are the same care read twice. The thinnest hour comes
-first, and a carer who delivered nothing in the window is not in the list.
+minutes at the carer's rate, so both sides are the same care read twice. All delivered care is
+valued, also above the funded hours, and the line underneath says how many hours on the bills nobody
+pays for. The thinnest hour comes first, and a carer who delivered nothing in the window is not in the list.
 
 ## What each client was billed month by month
 

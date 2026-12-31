@@ -47,6 +47,14 @@ class UnfundedCostReport:
         return sum(row.value_cents for row in self.clients)
 
 
+def unfunded_minutes(database: Database, *, start: date, end: date) -> int:
+    """The minutes beyond the cap on the bills for the window, which nobody pays for."""
+    return sum(
+        int(row["minutes"])
+        for row in billing_reports.unfunded_by_care(database, start=start, end=end)
+    )
+
+
 def unfunded_cost(database: Database, *, start: date, end: date) -> UnfundedCostReport:
     """The minutes beyond each cap in the window, priced at the funder's rate."""
     if end < start:

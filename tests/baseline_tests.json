@@ -230,6 +230,7 @@
     "test_lookup_by_name.py": 6,
     "test_lost_visits.py": 6,
     "test_margin_per_hour.py": 5,
+    "test_margin_without_tax.py": 5,
     "test_medication.py": 14,
     "test_medication_clients.py": 6,
     "test_medication_ends_early.py": 5,
@@ -456,5 +457,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2947
+  "total": 2952
 }

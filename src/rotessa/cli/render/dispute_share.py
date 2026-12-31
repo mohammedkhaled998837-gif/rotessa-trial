@@ -12,7 +12,7 @@ def dispute_share_text(report: DisputeShare) -> str:
     body = listing(
         report.funders,
         "No disputes or billing in the window.",
-        ["Funder", "Disputes", "Disputed", "Billed", "Share"],
+        ["Funder", "Disputes", "Disputed", "Billed with tax", "Share"],
         lambda row: [
             row.funder_reference,
             str(row.disputes),
@@ -23,7 +23,7 @@ def dispute_share_text(report: DisputeShare) -> str:
     )
     return (
         f"{body}\n  {money(report.disputed_cents)} in dispute against "
-        f"{money(report.billed_cents)} billed"
+        f"{money(report.billed_cents)} billed with tax"
     )
 
 

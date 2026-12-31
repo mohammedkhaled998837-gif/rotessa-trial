@@ -14,7 +14,7 @@ from datetime import date
 from rotessa.domain import collection_reports, money_reports
 from rotessa.domain.money_views import _check_window, _month_start, cash_by_month
 from rotessa.store import billing as billing_store
-from rotessa.store import billing_reports
+from rotessa.store import billing_reports, net_billing
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
@@ -122,10 +122,10 @@ class MarginMonth:
 
 
 def margin_by_month(database: Database, *, start: date, end: date) -> list[MarginMonth]:
-    """Billing against pay by month of care, with corrections on their own dates."""
+    """Billing without tax against pay by month of care, with corrections on their own dates."""
     _check_window(start, end)
     revenue: dict[date, int] = {}
-    for key, _, amount in billing_store.billed_by_funder_month(
+    for key, _, amount in net_billing.net_by_funder_month(
         database, start=start, end=end, by_care=True
     ):
         month = date.fromisoformat(key + "-01")

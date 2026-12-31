@@ -8,6 +8,9 @@ does not know that.
 The value is the booked minutes at the funder's hourly rate and the cost is the same minutes
 at the carer's, so the difference is what a visit of that length leaves before anything else
 is paid for. The bands are the ones the length report uses, read shortest first.
+
+The booked time of every completed visit is valued, the part above the funded hours included. The
+report says how many hours on the bills nobody pays for.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.domain.funding import charge_for
+from rotessa.domain.unfunded_cost import unfunded_minutes
 from rotessa.domain.visit_lengths import BANDS, band_of
 from rotessa.errors import InputError
 from rotessa.specs.enums import VisitState
@@ -51,6 +55,8 @@ class VisitValueReport:
     """Every band in the window, shortest first, with the empty bands kept."""
 
     bands: tuple[BandValue, ...]
+    #: Care above the funded hours on the bills for the window. It is valued here all the same.
+    unfunded_minutes: int = 0
 
     @property
     def visits(self) -> int:
@@ -82,6 +88,7 @@ def visit_value(database: Database, *, start: date, end: date) -> VisitValueRepo
             pay = rates.pay(visit.carer_id, visit.visit_date)
             entry[3] += charge_for(visit.duration_minutes, pay)
     return VisitValueReport(
+        unfunded_minutes=unfunded_minutes(database, start=start, end=end),
         bands=tuple(
             BandValue(
                 band=label,
@@ -91,5 +98,5 @@ def visit_value(database: Database, *, start: date, end: date) -> VisitValueRepo
                 pay_cents=counted[label][3],
             )
             for label, _, _ in BANDS
-        )
+        ),
     )

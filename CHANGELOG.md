@@ -6,6 +6,22 @@ All notable changes to Rotessa are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.137.2] - 2026-12-31
+
+### Fixed
+
+- Sales tax is no longer counted as margin. `margin`, `margin-per-hour`, `funder-margin`,
+  `funder-margin-trend` and `funder-hour-margin` read the billing without tax, credits, withdrawals
+  and new issues included, and agree with `client-margin`. Money a funder retains counts as earned.
+- `concentration`, `retention-share` and the contract side of `rate-ageing` use billing without tax
+  too. The credit, dispute and write-off shares, the billing lag and the bad debt report compare
+  amounts that carry tax, and their column now says so.
+
+### Changed
+
+- `carer-margin`, `task-margin` and `visit-value` say that they value care at the contract rate, and
+  how many hours on the bills are above the funded hours, which nobody pays for.
+
 ## [0.137.1] - 2026-12-31
 
 ### Fixed

@@ -221,7 +221,7 @@ def margin_csv(rows: Sequence[MarginMonth]) -> str:
 def bad_debt_text(exposure: BadDebt) -> str:
     """The three kinds of trouble, and the share of billing they come to."""
     lines = [
-        ["Billed in the period", money(exposure.billed_cents)],
+        ["Billed with tax in the period", money(exposure.billed_cents)],
         ["Written off", money(exposure.written_off_cents)],
         ["Held in disputes", money(exposure.disputed_cents)],
         ["Over ninety days late", money(exposure.overdue_cents)],
