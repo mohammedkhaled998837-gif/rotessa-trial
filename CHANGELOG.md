@@ -4,6 +4,34 @@ All notable changes to Rotessa are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.136.0] - 2026-12-31
+
+### Added
+
+- `visit correct` changes the minutes of a completed visit with a reason, before a live invoice or
+  pay run covers it.
+- `funder retention` and `funder cap` take `--from`, the day the new term starts, and
+  `report contract-terms --as-of` shows the terms on a chosen day.
+- `docs/closed-period.md` and `docs/own-day-terms.md` say which day each amount counts on and which
+  terms a correction uses.
+
+### Changed
+
+- A void, a credit note, a refund and a write-off count on their own day. A month that has ended
+  keeps its figures, and the correction stands in the month it was made. Migration 35 takes the day
+  of older voids from the audit trail and names the ones that have none.
+- An invoice that replaces a withdrawn one for the same funder and dates keeps the tax, retention
+  and weekly cap of the first. Migration 36 stores those terms.
+- The error-reporting address is read from `ROTESSA_SENTRY_DSN`, the name the documentation gives.
+- The compose file publishes the monitoring port on the loopback address only.
+
+### Fixed
+
+- Reports that set billing beside care keep the first bill in the month the care was given.
+- A backup made on Windows names the Windows access control in its message.
+
 ## [0.135.0] - 2026-12-30
 
 ### Added
@@ -24,11 +52,6 @@ All notable changes to Rotessa are recorded here. The format follows
 - A store reader accepts a row or a mapping, so the suite is type-checked with the source.
 - The tax on a credit note is shared on the invoice before retention.
 - Reports that group by the task show the key the store keeps.
-
-## [Unreleased]
-
-### Fixed
-
 - A task is stored in one spelling (lower case, underscores), so `personal care` and
   `personal_care` no longer split every report that groups by task.
 
