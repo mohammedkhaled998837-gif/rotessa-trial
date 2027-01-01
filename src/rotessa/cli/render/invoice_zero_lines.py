@@ -2,39 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.invoice_zero_lines import InvoiceZeroLines
 
 
-def invoice_zero_lines_text(report: InvoiceZeroLines) -> str:
+def invoice_zero_lines_table(report: InvoiceZeroLines) -> ReportTable:
     """By invoice number."""
-    body = listing(
-        report.rows,
-        "Every funded line has a charge.",
-        ["Invoice", "Funder", "Client", "Minutes", "Money"],
-        lambda row: [
-            row.number,
-            row.funder_reference,
-            row.client_reference,
-            str(row.minutes),
-            money(row.amount_cents),
+    return ReportTable(
+        fields=["number", "funder_reference", "client_reference", "minutes", "amount_cents"],
+        rows=[
+            (
+                row.number,
+                row.funder_reference,
+                row.client_reference,
+                row.minutes,
+                row.amount_cents,
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {report.lines} funded invoice lines bill nothing"
-
-
-def invoice_zero_lines_csv(report: InvoiceZeroLines) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["number", "funder_reference", "client_reference", "minutes", "amount_cents"],
-        [
+        headings=["Invoice", "Funder", "Client", "Minutes", "Money"],
+        empty="Every funded line has a charge.",
+        total=(f"{report.lines} funded invoice lines bill nothing"),
+        display_rows=[
             [
                 row.number,
                 row.funder_reference,
                 row.client_reference,
                 str(row.minutes),
-                str(row.amount_cents),
+                money(row.amount_cents),
             ]
             for row in report.rows
         ],

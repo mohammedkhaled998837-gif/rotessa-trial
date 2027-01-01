@@ -15,7 +15,7 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.domain.funding import charge_for
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -61,11 +61,7 @@ class TaskCosts:
 
 def task_costs(database: Database, *, start: date, end: date) -> TaskCosts:
     """What each kind of care delivered in the window cost in pay."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for visit in visit_store.between(

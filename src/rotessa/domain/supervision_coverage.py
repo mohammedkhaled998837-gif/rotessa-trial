@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 
 from rotessa.clock import UTC, day_of
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, last_of_month
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
@@ -55,11 +55,7 @@ def supervision_coverage(
     database: Database, *, start: date, end: date, zone: tzinfo = UTC
 ) -> SupervisionCoverage:
     """How much of the team was supervised in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     joined = {
         carer.id: day_of(carer.created_at, zone=zone) for carer in carer_store.list_carers(database)
     }
@@ -70,7 +66,7 @@ def supervision_coverage(
         running[0].add(supervision.carer_id)
     rows: list[CoverageMonth] = []
     for month, (carers, _) in counted.items():
-        month_end = _month_end(month)
+        month_end = last_of_month(month)
         on_books = sum(1 for day in joined.values() if day <= month_end)
         rows.append(
             CoverageMonth(
@@ -86,12 +82,3 @@ def supervision_coverage(
             )
         )
     return SupervisionCoverage(rows=tuple(sorted(rows, key=lambda row: row.month_start)))
-
-
-def _month_end(month: date) -> date:
-    """The last day of the month a month start belongs to."""
-    if month.month == 12:
-        following = date(month.year + 1, 1, 1)
-    else:
-        following = date(month.year, month.month + 1, 1)
-    return following.fromordinal(following.toordinal() - 1)

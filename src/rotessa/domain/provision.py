@@ -12,6 +12,7 @@ from datetime import date
 
 from rotessa.domain import money_reports
 from rotessa.domain.parties import require_funder
+from rotessa.domain.timeframe import check_window
 from rotessa.errors import InputError
 from rotessa.money import apply_rate_bp
 from rotessa.store import billing as billing_store
@@ -106,11 +107,7 @@ def retained_lines(
     database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[RetainedInvoice]:
     """The retention invoice by invoice, which is what a reconciliation starts from."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     wanted = None
     if funder_reference:
         # A funder nobody has must not read as "this funder holds nothing": the desk would take
@@ -137,11 +134,7 @@ def retained(
     nowhere: a funder holding ten thousand back is a fact about the month, and the
     invoice alone does not say it.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     totals: dict[str, list[int]] = {}
     wanted = None
     if funder_reference:

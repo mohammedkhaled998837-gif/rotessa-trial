@@ -138,17 +138,7 @@ def _carer_of(row: Any) -> str:
 def cover(database: Database, *, start: date, end: date) -> list[CoverRow]:
     """Scheduled visits per client, and how many were covered and completed."""
     _validate(start, end)
-    rows = database.query_all(
-        "SELECT c.reference AS client_reference, "
-        "  count(v.id) AS scheduled, "
-        "  sum(CASE WHEN v.carer_id IS NOT NULL THEN 1 ELSE 0 END) AS covered, "
-        "  sum(CASE WHEN v.state = 'completed' THEN 1 ELSE 0 END) AS completed, "
-        "  sum(CASE WHEN v.state = 'missed' THEN 1 ELSE 0 END) AS missed "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.state <> 'cancelled' "
-        "GROUP BY c.reference ORDER BY c.reference",
-        (start.isoformat(), end.isoformat()),
-    )
+    rows = visit_reports.cover_by_client(database, start=start, end=end)
     return [
         CoverRow(
             client_reference=str(row["client_reference"]),
@@ -256,17 +246,7 @@ def lateness(database: Database, *, start: date, end: date, zone: tzinfo = UTC) 
     was recorded against it, because it is already in the missed report.
     """
     _validate(start, end)
-    rows = database.query_all(
-        "SELECT v.id, c.reference AS client_reference, "
-        "  ca.reference AS carer_reference, v.visit_date, v.window_start_minute, "
-        "  v.window_end_minute, v.started_at "
-        "FROM visits v JOIN clients c ON c.id = v.client_id "
-        "  LEFT JOIN carers ca ON ca.id = v.carer_id "
-        "WHERE v.visit_date BETWEEN ? AND ? AND v.started_at IS NOT NULL "
-        "  AND v.state NOT IN ('missed', 'cancelled') "
-        "ORDER BY v.visit_date, v.window_start_minute",
-        (start.isoformat(), end.isoformat()),
-    )
+    rows = visit_reports.started_visits(database, start=start, end=end)
     result: list[LateStart] = []
     for row in rows:
         started = instant(str(row["started_at"]), column="started_at")

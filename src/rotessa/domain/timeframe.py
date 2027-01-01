@@ -98,3 +98,42 @@ def minute_of_day(moment: object) -> int:
     if not isinstance(hour, int) or not isinstance(minute, int):
         raise InputError("a moment must carry hour and minute")
     return hour * 60 + minute
+
+
+def check_window(start: date, end: date) -> None:
+    """Report windows include both endpoints, even when they are the same day."""
+    if end < start:
+        raise InputError(
+            "the window ends before it starts",
+            context={"field": "to", "value": end.isoformat()},
+        )
+
+
+def days_inside(first: date, last: date | None, *, start: date, end: date) -> int:
+    """Inclusive days of a spell inside the window, counting open spells up to its end."""
+    return max(0, (min(last or end, end) - max(first, start)).days + 1)
+
+
+def month_start(day: date) -> date:
+    return day.replace(day=1)
+
+
+def next_month(day: date) -> date:
+    """First of the following calendar month."""
+    if day.month == 12:
+        return date(day.year + 1, 1, 1)
+    return date(day.year, day.month + 1, 1)
+
+
+def last_of_month(day: date) -> date:
+    return next_month(day) - timedelta(days=1)
+
+
+def month_starts(start: date, end: date) -> tuple[date, ...]:
+    """Include every calendar month the window touches, even a partial month."""
+    months: list[date] = []
+    cursor = month_start(start)
+    while cursor <= end:
+        months.append(cursor)
+        cursor = next_month(cursor)
+    return tuple(months)

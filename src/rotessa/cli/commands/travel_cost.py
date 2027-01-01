@@ -10,14 +10,6 @@ from rotessa.cli.render import travel_cost as view_render
 from rotessa.domain import travel_cost as travel_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the travel cost report."""
-    parser = common.add_window(
-        actions, "travel-cost", "the paid time between one visit and the next", handle_travel_cost
-    )
-    common.add_csv(parser)
-
-
 def handle_travel_cost(ctx: CliContext, args: argparse.Namespace) -> int:
     report = travel_rules.travel_cost(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_travel_cost(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.travel_cost_csv(report) if args.csv else view_render.travel_cost_text(report),
     )
     return 0
+
+
+register = common.report(
+    "travel-cost",
+    "the paid time between one visit and the next",
+    handle_travel_cost,
+    dates="window",
+)

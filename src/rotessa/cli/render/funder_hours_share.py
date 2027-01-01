@@ -2,33 +2,34 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.funder_hours_share import FunderHoursShare
 
 
-def funder_hours_share_text(report: FunderHoursShare) -> str:
+def funder_hours_share_table(report: FunderHoursShare) -> ReportTable:
     """Each funder's visits, delivered hours and share of the rota."""
-    body = listing(
-        report.funders,
-        "No delivered care in the window.",
-        ["Funder", "Visits", "Hours", "Share"],
-        lambda row: [
-            row.funder_reference,
-            str(row.visits),
-            signed_hours(row.minutes),
-            f"{report.share_bp(row) / 100:.1f}%",
+    return ReportTable(
+        fields=["funder", "visits", "minutes", "share_bp"],
+        rows=[
+            (
+                row.funder_reference,
+                row.visits,
+                row.minutes,
+                report.share_bp(row),
+            )
+            for row in report.funders
         ],
-    )
-    return f"{body}\n  {report.visits} visits, {report.minutes // 60}h delivered"
-
-
-def funder_hours_share_csv(report: FunderHoursShare) -> str:
-    """The same rows as a file, one funder each."""
-    return csv_text(
-        ["funder", "visits", "minutes", "share_bp"],
-        [
-            [row.funder_reference, str(row.visits), str(row.minutes), str(report.share_bp(row))]
+        headings=["Funder", "Visits", "Hours", "Share"],
+        empty="No delivered care in the window.",
+        total=(f"{report.visits} visits, {report.minutes // 60}h delivered"),
+        display_rows=[
+            [
+                row.funder_reference,
+                str(row.visits),
+                signed_hours(row.minutes),
+                f"{report.share_bp(row) / 100:.1f}%",
+            ]
             for row in report.funders
         ],
     )

@@ -2,43 +2,37 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.medication_no_instructions import MedicationNoInstructions
 
 
-def medication_no_instructions_text(report: MedicationNoInstructions) -> str:
+def medication_no_instructions_table(report: MedicationNoInstructions) -> ReportTable:
     """By client, then by time of day."""
-    body = listing(
-        report.rows,
-        "Every medicine says how it is given.",
-        ["Client", "Name", "Medicine", "Dose", "Due"],
-        lambda row: [
-            row.client_reference,
-            row.client_name,
-            row.name,
-            row.dose,
-            f"{row.due_minute // 60:02d}:{row.due_minute % 60:02d}",
+    return ReportTable(
+        fields=["client_reference", "client_name", "name", "dose", "due_minute", "starts_on"],
+        rows=[
+            (
+                row.client_reference,
+                row.client_name,
+                row.name,
+                row.dose,
+                row.due_minute,
+                row.starts_on.isoformat(),
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.medicines} active medicines on {report.clients} clients carry no "
-        f"instructions"
-    )
-
-
-def medication_no_instructions_csv(report: MedicationNoInstructions) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["client_reference", "client_name", "name", "dose", "due_minute", "starts_on"],
-        [
+        headings=["Client", "Name", "Medicine", "Dose", "Due"],
+        empty="Every medicine says how it is given.",
+        total=(
+            f"{report.medicines} active medicines on {report.clients} clients carry no instructions"
+        ),
+        display_rows=[
             [
                 row.client_reference,
                 row.client_name,
                 row.name,
                 row.dose,
-                str(row.due_minute),
-                row.starts_on.isoformat(),
+                f"{row.due_minute // 60:02d}:{row.due_minute % 60:02d}",
             ]
             for row in report.rows
         ],

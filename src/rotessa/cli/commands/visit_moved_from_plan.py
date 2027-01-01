@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_moved_from_plan as view_render
 from rotessa.domain import visit_moved_from_plan as move_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit moved from plan report."""
-    parser = common.add_window(
-        actions,
-        "visit-moved-from-plan",
-        "which visits no longer happen when their plan line says",
-        handle_visit_moved_from_plan,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_moved_from_plan(ctx: CliContext, args: argparse.Namespace) -> int:
     report = move_rules.visit_moved_from_plan(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -43,3 +32,11 @@ def handle_visit_moved_from_plan(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.visit_moved_from_plan_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-moved-from-plan",
+    "which visits no longer happen when their plan line says",
+    handle_visit_moved_from_plan,
+    dates="window",
+)

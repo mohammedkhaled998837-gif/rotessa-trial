@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, days_inside, last_of_month, month_starts
 from rotessa.store import absences as absence_store
 from rotessa.store.database import Database
 from rotessa.store.records import Absence
@@ -51,40 +51,14 @@ class AbsenceDays:
         return sum(month.days_lost for month in self.months)
 
 
-def _month_end(month: date) -> date:
-    return date(month.year + 1, 1, 1) if month.month == 12 else date(month.year, month.month + 1, 1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = start.replace(day=1)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = _month_end(cursor)
-    return tuple(months)
-
-
-def _days_inside(absence: Absence, *, month_start: date, month_end: date) -> int:
-    """The absence's days that fall inside the month, counted inclusively."""
-    first = max(absence.starts_on, month_start)
-    last = month_end if absence.ends_on is None else min(absence.ends_on, month_end)
-    if last < first:
-        return 0
-    return (last - first).days + 1
-
-
 def absence_days(database: Database, *, start: date, end: date) -> AbsenceDays:
     """How many days each month of the window lost to absence."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[Absence] = absence_store.between(database, start=start, end=end)
 
     months: list[AbsenceMonth] = []
-    for month in _span(start, end):
-        last_day = _month_end(month) - (date(2000, 1, 2) - date(2000, 1, 1))
+    for month in month_starts(start, end):
+        last_day = last_of_month(month)
         inside = [
             absence
             for absence in records
@@ -97,7 +71,7 @@ def absence_days(database: Database, *, start: date, end: date) -> AbsenceDays:
                 month_end=last_day,
                 absences=len(inside),
                 days_lost=sum(
-                    _days_inside(absence, month_start=month, month_end=last_day)
+                    days_inside(absence.starts_on, absence.ends_on, start=month, end=last_day)
                     for absence in inside
                 ),
                 carers=len({absence.carer_id for absence in inside}),

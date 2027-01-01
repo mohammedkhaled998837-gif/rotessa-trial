@@ -2,36 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.client_pauses import PauseBook
 
 
-def client_pauses_text(report: PauseBook) -> str:
+def client_pauses_table(report: PauseBook) -> ReportTable:
     """Each client's pauses, the days they took and the visits they cancelled."""
-    body = listing(
-        report.rows,
-        "No client's care paused in the window.",
-        ["Client", "Pauses", "Days", "Longest", "Cancelled", "Hours"],
-        lambda row: [
-            f"{row.client_name} ({row.client_reference})",
-            str(row.pauses),
-            str(row.days),
-            f"{row.longest_days} days",
-            str(row.cancelled_visits),
-            signed_hours(row.cancelled_minutes),
-        ],
-    )
-    return (
-        f"{body}\n  {report.days} paused days across {len(report.rows)} clients, "
-        f"{report.cancelled_visits} visits cancelled on them"
-    )
-
-
-def client_pauses_csv(report: PauseBook) -> str:
-    """The same rows as a file, one client each."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "client_reference",
             "client_name",
             "pauses",
@@ -40,15 +19,32 @@ def client_pauses_csv(report: PauseBook) -> str:
             "cancelled_visits",
             "cancelled_minutes",
         ],
-        [
-            [
+        rows=[
+            (
                 row.client_reference,
                 row.client_name,
+                row.pauses,
+                row.days,
+                row.longest_days,
+                row.cancelled_visits,
+                row.cancelled_minutes,
+            )
+            for row in report.rows
+        ],
+        headings=["Client", "Pauses", "Days", "Longest", "Cancelled", "Hours"],
+        empty="No client's care paused in the window.",
+        total=(
+            f"{report.days} paused days across {len(report.rows)} clients, "
+            f"{report.cancelled_visits} visits cancelled on them"
+        ),
+        display_rows=[
+            [
+                f"{row.client_name} ({row.client_reference})",
                 str(row.pauses),
                 str(row.days),
-                str(row.longest_days),
+                f"{row.longest_days} days",
                 str(row.cancelled_visits),
-                str(row.cancelled_minutes),
+                signed_hours(row.cancelled_minutes),
             ]
             for row in report.rows
         ],

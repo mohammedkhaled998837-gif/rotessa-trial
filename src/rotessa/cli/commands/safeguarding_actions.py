@@ -10,17 +10,6 @@ from rotessa.cli.render import safeguarding_actions as view_render
 from rotessa.domain import safeguarding_actions as action_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the safeguarding actions report."""
-    parser = common.add_window(
-        actions,
-        "safeguarding-actions",
-        "what the agency promised after an incident, month by month, done on time or not",
-        handle_safeguarding_actions,
-    )
-    common.add_csv(parser)
-
-
 def handle_safeguarding_actions(ctx: CliContext, args: argparse.Namespace) -> int:
     report = action_rules.safeguarding_actions(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_safeguarding_actions(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.safeguarding_actions_text(report),
     )
     return 0
+
+
+register = common.report(
+    "safeguarding-actions",
+    "what the agency promised after an incident, month by month, done on time or not",
+    handle_safeguarding_actions,
+    dates="window",
+)

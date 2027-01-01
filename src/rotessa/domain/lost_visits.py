@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import parties as party_store
@@ -60,11 +60,7 @@ class LostVisitReport:
 
 def lost_visits(database: Database, *, start: date, end: date) -> LostVisitReport:
     """The missed and cancelled visits in the window, one client at a time."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rates = DayRates(database)
     counted: dict[str, dict[str, int]] = {}
     for visit in visit_store.between(

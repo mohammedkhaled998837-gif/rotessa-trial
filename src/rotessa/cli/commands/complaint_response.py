@@ -10,17 +10,6 @@ from rotessa.cli.render import complaint_response as view_render
 from rotessa.domain import complaint_response as response_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the complaint response report."""
-    parser = common.add_window(
-        actions,
-        "complaint-response",
-        "how quickly complaints were acknowledged and answered, month by month",
-        handle_complaint_response,
-    )
-    common.add_csv(parser)
-
-
 def handle_complaint_response(ctx: CliContext, args: argparse.Namespace) -> int:
     report = response_rules.complaint_response(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -42,3 +31,11 @@ def handle_complaint_response(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.complaint_response_text(report),
     )
     return 0
+
+
+register = common.report(
+    "complaint-response",
+    "how quickly complaints were acknowledged and answered, month by month",
+    handle_complaint_response,
+    dates="window",
+)

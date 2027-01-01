@@ -14,8 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.domain.timeframe import week_bounds
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, week_bounds
 from rotessa.specs.enums import ClientStatus
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
@@ -57,11 +56,7 @@ def client_delivery(database: Database, *, start: date, end: date) -> list[Clien
     A client whose plan asks for nothing is left out: there is no promise to measure, and
     a share of zero would read as a failure rather than as an empty plan.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     weeks = _weeks_in(start, end)
     delivered: dict[str, int] = {}
     for visit in visit_store.completed_between(database, start=start, end=end):

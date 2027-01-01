@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import median
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
 
@@ -60,11 +60,7 @@ class ComplaintLagReport:
 
 def complaint_lag(database: Database, *, start: date, end: date) -> ComplaintLagReport:
     """How long each complaint received in the window took to answer and to close."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         ComplaintLag(
             reference=complaint.reference,

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import payroll
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
@@ -63,11 +63,7 @@ class PayVariance:
 
 def pay_variance(database: Database, *, start: date, end: date) -> PayVariance:
     """Each pay run's minutes and money against the care delivered behind it."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[RunVariance] = []
     for line in pay_line_store.pay_lines_in(database, start=start, end=end):
         carer = carer_store.get(database, line.carer_id)

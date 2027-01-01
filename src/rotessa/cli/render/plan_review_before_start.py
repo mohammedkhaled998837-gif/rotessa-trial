@@ -2,40 +2,42 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.plan_review_before_start import PlanReviewBeforeStart
 
 
-def plan_review_before_start_text(report: PlanReviewBeforeStart) -> str:
+def plan_review_before_start_table(report: PlanReviewBeforeStart) -> ReportTable:
     """By client."""
-    body = listing(
-        report.rows,
-        "Every plan comes due for review after it starts.",
-        ["Client", "Plan", "Starts", "Review due", "Days early"],
-        lambda row: [
-            row.client_reference,
-            f"v{row.version}",
-            row.starts_on.isoformat(),
-            row.review_due_on.isoformat(),
-            str(row.days_early),
+    return ReportTable(
+        fields=[
+            "plan_id",
+            "client_reference",
+            "version",
+            "starts_on",
+            "review_due_on",
+            "days_early",
         ],
-    )
-    return (
-        f"{body}\n  {report.plans} plans for {report.clients} clients come due for review before "
-        "they start"
-    )
-
-
-def plan_review_before_start_csv(report: PlanReviewBeforeStart) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["plan_id", "client_reference", "version", "starts_on", "review_due_on", "days_early"],
-        [
-            [
+        rows=[
+            (
                 row.plan_id,
                 row.client_reference,
-                str(row.version),
+                row.version,
+                row.starts_on.isoformat(),
+                row.review_due_on.isoformat(),
+                row.days_early,
+            )
+            for row in report.rows
+        ],
+        headings=["Client", "Plan", "Starts", "Review due", "Days early"],
+        empty="Every plan comes due for review after it starts.",
+        total=(
+            f"{report.plans} plans for {report.clients} clients come due for review before "
+            "they start"
+        ),
+        display_rows=[
+            [
+                row.client_reference,
+                f"v{row.version}",
                 row.starts_on.isoformat(),
                 row.review_due_on.isoformat(),
                 str(row.days_early),

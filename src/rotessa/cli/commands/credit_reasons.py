@@ -10,17 +10,6 @@ from rotessa.cli.render import credit_reasons as view_render
 from rotessa.domain import credit_reasons as reason_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the credit reasons report."""
-    parser = common.add_window(
-        actions,
-        "credit-reasons",
-        "what came off the invoices, by the reason written down, month by month",
-        handle_credit_reasons,
-    )
-    common.add_csv(parser)
-
-
 def handle_credit_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
     report = reason_rules.credit_reasons(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_credit_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.credit_reasons_text(report),
     )
     return 0
+
+
+register = common.report(
+    "credit-reasons",
+    "what came off the invoices, by the reason written down, month by month",
+    handle_credit_reasons,
+    dates="window",
+)

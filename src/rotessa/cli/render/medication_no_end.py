@@ -2,43 +2,25 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.medication_no_end import MedicationNoEnd
 
 
-def medication_no_end_text(report: MedicationNoEnd) -> str:
+def medication_no_end_table(report: MedicationNoEnd) -> ReportTable:
     """By client."""
-    body = listing(
-        report.rows,
-        "Every medicine has an end date.",
-        ["Client", "Name", "Medicine", "Dose", "Started"],
-        lambda row: [
-            row.client_reference,
-            row.client_name,
-            row.name,
-            row.dose,
-            row.starts_on.isoformat(),
-        ],
-    )
-    return (
-        f"{body}\n  {report.medicines} active medicines on {report.clients} clients have no "
-        f"end date"
-    )
-
-
-def medication_no_end_csv(report: MedicationNoEnd) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["client_reference", "client_name", "name", "dose", "starts_on"],
-        [
-            [
+    return ReportTable(
+        fields=["client_reference", "client_name", "name", "dose", "starts_on"],
+        rows=[
+            (
                 row.client_reference,
                 row.client_name,
                 row.name,
                 row.dose,
                 row.starts_on.isoformat(),
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Client", "Name", "Medicine", "Dose", "Started"],
+        empty="Every medicine has an end date.",
+        total=(f"{report.medicines} active medicines on {report.clients} clients have no end date"),
     )

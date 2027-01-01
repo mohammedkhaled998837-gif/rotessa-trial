@@ -10,14 +10,6 @@ from rotessa.cli.render import complaint_trend as view_render
 from rotessa.domain import complaint_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the complaint trend report."""
-    parser = common.add_window(
-        actions, "complaint-trend", "complaints month by month", handle_complaint_trend
-    )
-    common.add_csv(parser)
-
-
 def handle_complaint_trend(ctx: CliContext, args: argparse.Namespace) -> int:
     trend = trend_rules.complaint_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_complaint_trend(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.complaint_trend_text(trend),
     )
     return 0
+
+
+register = common.report(
+    "complaint-trend",
+    "complaints month by month",
+    handle_complaint_trend,
+    dates="window",
+)

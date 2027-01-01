@@ -11,8 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.domain.timeframe import week_bounds
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, week_bounds
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
@@ -44,11 +43,7 @@ def visits_by_week(database: Database, *, start: date, end: date) -> list[WeekVo
     A week with no visits is kept: a gap in the volume is either a holiday or a contract
     that stopped, and a trend that drops the empty weeks cannot tell the two apart.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counts: dict[date, dict[str, int]] = {}
     for visit in visit_store.between(database, start=start, end=end):
         monday = week_bounds(visit.visit_date)[0]

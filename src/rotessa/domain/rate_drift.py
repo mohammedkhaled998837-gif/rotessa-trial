@@ -16,7 +16,7 @@ from datetime import date
 
 from rotessa.domain.funding import charge_for
 from rotessa.domain.invoice_history_rates import legacy_charge
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import invoice_visits
 from rotessa.store import parties as party_store
 from rotessa.store import rates as rate_store
@@ -71,11 +71,7 @@ class RateDrift:
 
 def rate_drift(database: Database, *, start: date, end: date) -> RateDrift:
     """The clients whose billed hour is not the hour their contract pays."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[BilledRate] = []
     totals: dict[str, list[int]] = {}
     for line in invoice_visits.funded_movements(database, start, end):

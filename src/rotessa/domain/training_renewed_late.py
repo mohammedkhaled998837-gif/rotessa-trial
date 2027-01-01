@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import trainings as training_store
 from rotessa.store.database import Database
@@ -56,11 +56,7 @@ class TrainingRenewedLate:
 
 def training_renewed_late(database: Database, *, start: date, end: date) -> TrainingRenewedLate:
     """Which courses were renewed only after the old certificate expired."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     completed = training_store.between(database, start=start, end=end)
     history: dict[str, list[tuple[str, date, date | None]]] = {}
     rows: list[LateRenewal] = []

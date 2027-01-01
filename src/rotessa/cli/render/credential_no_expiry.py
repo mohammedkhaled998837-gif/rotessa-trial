@@ -2,40 +2,33 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.credential_no_expiry import CredentialNoExpiry
 from rotessa.domain.credentials import label
 
 
-def credential_no_expiry_text(report: CredentialNoExpiry) -> str:
+def credential_no_expiry_table(report: CredentialNoExpiry) -> ReportTable:
     """By carer."""
-    body = listing(
-        report.rows,
-        "Every clearance carries an expiry date.",
-        ["Carer", "Name", "Kind", "Reference", "Issued"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            label(row.kind),
-            row.reference,
-            row.issued_on.isoformat(),
-        ],
-    )
-    return (
-        f"{body}\n  {report.credentials} clearances on {report.carers} carers carry no expiry date"
-    )
-
-
-def credential_no_expiry_csv(report: CredentialNoExpiry) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "carer_name", "kind", "reference", "issued_on"],
-        [
-            [
+    return ReportTable(
+        fields=["carer_reference", "carer_name", "kind", "reference", "issued_on"],
+        rows=[
+            (
                 row.carer_reference,
                 row.carer_name,
                 row.kind,
+                row.reference,
+                row.issued_on.isoformat(),
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Name", "Kind", "Reference", "Issued"],
+        empty="Every clearance carries an expiry date.",
+        total=(f"{report.credentials} clearances on {report.carers} carers carry no expiry date"),
+        display_rows=[
+            [
+                row.carer_reference,
+                row.carer_name,
+                label(row.kind),
                 row.reference,
                 row.issued_on.isoformat(),
             ]

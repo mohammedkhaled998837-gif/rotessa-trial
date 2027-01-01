@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -49,11 +49,7 @@ class CarerRound:
 
 def round_size(database: Database, *, start: date, end: date) -> list[CarerRound]:
     """Every carer who worked in the window, the fullest round first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days: dict[str, set[date]] = {}
     visits: dict[str, int] = {}
     minutes: dict[str, int] = {}

@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
 
@@ -60,11 +60,7 @@ class FunderCollectionReport:
 
 def funder_collection(database: Database, *, start: date, end: date) -> FunderCollectionReport:
     """Billing against receipts less refunds, one funder at a time, the weakest collection first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         FunderCollection(
             funder_reference=row["funder"],

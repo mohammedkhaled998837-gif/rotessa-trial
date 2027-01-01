@@ -16,7 +16,7 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.domain.funding import charge_for
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store.database import Database
@@ -55,11 +55,7 @@ class PlanEndings:
 
 def plan_endings(database: Database, *, start: date, end: date) -> PlanEndings:
     """The plans whose care ends in the window, priced at what their week was worth."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rates = DayRates(database)
     clients: dict[str, tuple[str, str]] = {}
     rows: list[PlanEnding] = []

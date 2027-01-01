@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as party_store
 from rotessa.store import pauses as pause_store
 from rotessa.store import visits as visit_store
@@ -54,11 +54,7 @@ class PauseBook:
 
 def client_pauses(database: Database, *, start: date, end: date) -> PauseBook:
     """How long each client's care was suspended in the window, and what it cancelled."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     spans: dict[str, list[tuple[date, date]]] = {}
     for pause in pause_store.spanning_between(database, start=start, end=end):
         first = max(pause.starts_on, start)

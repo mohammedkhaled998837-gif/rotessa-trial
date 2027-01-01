@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
@@ -54,11 +54,7 @@ def absence_no_return(
     database: Database, *, start: date, end: date, as_of: date | None = None
 ) -> AbsenceNoReturn:
     """Which absences ended in the window with no return to work recorded."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     run_on = end if as_of is None else as_of
     records: Sequence[Absence] = absence_store.between(database, start=start, end=end)
 

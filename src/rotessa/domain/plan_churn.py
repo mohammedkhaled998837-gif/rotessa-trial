@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
 from rotessa.store.database import Database
@@ -52,11 +52,7 @@ class PlanChurn:
 
 def plan_churn(database: Database, *, start: date, end: date) -> PlanChurn:
     """Every plan version that starts in the window, split by the client it belongs to."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     versions: dict[str, list[date]] = {}
     for plan in plan_store.plans_starting_between(database, start=start, end=end):
         versions.setdefault(plan.client_id, []).append(plan.starts_on)

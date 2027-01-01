@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
 from rotessa.store.records import Complaint
@@ -58,38 +58,17 @@ class ComplaintResponse:
         return sum(month.received for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def complaint_response(
     database: Database, *, start: date, end: date, today: date | None = None
 ) -> ComplaintResponse:
     """How quickly each month's complaints were acknowledged, answered and closed."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     as_of = end if today is None else today
     complaints: Sequence[Complaint] = complaint_store.between(database, start=start, end=end)
 
     months: list[ComplaintMonth] = []
-    for month in _span(start, end):
-        in_month = [c for c in complaints if _month_start(c.received_on) == month]
+    for month in month_starts(start, end):
+        in_month = [c for c in complaints if month_start(c.received_on) == month]
         tally = {"acknowledged": 0, "responded": 0, "closed": 0}
         days = {"acknowledged": 0, "responded": 0, "closed": 0}
         for complaint in in_month:

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import trainings as training_store
 from rotessa.store.database import Database
 
@@ -41,11 +41,7 @@ class TrainingTrend:
 
 def training_trend(database: Database, *, start: date, end: date) -> TrainingTrend:
     """How much training was completed in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[date, list[set[str]]] = {}
     totals: dict[date, int] = {}
     for training in training_store.between(database, start=start, end=end):

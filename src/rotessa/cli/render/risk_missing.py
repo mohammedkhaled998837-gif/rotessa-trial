@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.risk_missing import RiskMissing
 
 
@@ -12,20 +11,15 @@ def _share(value: float | None) -> str:
     return "-" if value is None else f"{value:.0%}"
 
 
-def risk_missing_text(report: RiskMissing) -> str:
+def risk_missing_table(report: RiskMissing) -> ReportTable:
     """Every client with no assessment of the kind."""
-    body = listing(
-        report.rows,
-        f"Every client has a {report.kind} assessment on record.",
-        ["Client"],
-        lambda row: [row.client_reference],
+    return ReportTable(
+        fields=["client_reference"],
+        rows=[(row.client_reference,) for row in report.rows],
+        headings=["Client"],
+        empty=f"Every client has a {report.kind} assessment on record.",
+        total=(
+            f"{report.clients} of {report.clients_on_books} clients have no "
+            f"{report.kind} assessment ({_share(report.share)} of the books)"
+        ),
     )
-    return (
-        f"{body}\n  {report.clients} of {report.clients_on_books} clients have no "
-        f"{report.kind} assessment ({_share(report.share)} of the books)"
-    )
-
-
-def risk_missing_csv(report: RiskMissing) -> str:
-    """The same rows as a file."""
-    return csv_text(["client_reference"], [[row.client_reference] for row in report.rows])

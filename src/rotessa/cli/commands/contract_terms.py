@@ -10,17 +10,6 @@ from rotessa.cli.render import contract_terms as view_render
 from rotessa.domain import contract_terms as term_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the contract terms report."""
-    parser = actions.add_parser(
-        "contract-terms", help="what each contract's terms are, in one place"
-    )
-    parser.add_argument("--as-of", type=common.iso_date)
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_contract_terms)
-
-
 def handle_contract_terms(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = term_rules.contract_terms(ctx.database, as_of=as_of)
@@ -44,3 +33,11 @@ def handle_contract_terms(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.contract_terms_text(report),
     )
     return 0
+
+
+register = common.report(
+    "contract-terms",
+    "what each contract's terms are, in one place",
+    handle_contract_terms,
+    dates="as-of",
+)

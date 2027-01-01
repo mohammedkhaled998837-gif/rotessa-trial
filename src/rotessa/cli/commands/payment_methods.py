@@ -10,14 +10,6 @@ from rotessa.cli.render import payment_methods as view_render
 from rotessa.domain import payment_methods as method_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the payment methods report."""
-    parser = common.add_window(
-        actions, "payment-methods", "how the money actually arrives", handle_payment_methods
-    )
-    common.add_csv(parser)
-
-
 def handle_payment_methods(ctx: CliContext, args: argparse.Namespace) -> int:
     mix = method_rules.payment_methods(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -33,3 +25,11 @@ def handle_payment_methods(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.payment_methods_csv(mix) if args.csv else view_render.payment_methods_text(mix),
     )
     return 0
+
+
+register = common.report(
+    "payment-methods",
+    "how the money actually arrives",
+    handle_payment_methods,
+    dates="window",
+)

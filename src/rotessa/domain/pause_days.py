@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, days_inside, last_of_month, month_starts
 from rotessa.store import pauses as pause_store
 from rotessa.store.database import Database
 from rotessa.store.records import ClientPause
@@ -49,40 +49,14 @@ class PauseDays:
         return sum(month.days for month in self.months)
 
 
-def _next_month(month: date) -> date:
-    return date(month.year + 1, 1, 1) if month.month == 12 else date(month.year, month.month + 1, 1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = start.replace(day=1)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = _next_month(cursor)
-    return tuple(months)
-
-
-def _days_inside(pause: ClientPause, *, month_start: date, month_end: date) -> int:
-    """The pause's days that fall inside the month, counted inclusively."""
-    first = max(pause.starts_on, month_start)
-    last = min(pause.ends_on, month_end)
-    if last < first:
-        return 0
-    return (last - first).days + 1
-
-
 def pause_days(database: Database, *, start: date, end: date) -> PauseDays:
     """How many days each month of the window had care suspended."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[ClientPause] = pause_store.spanning_between(database, start=start, end=end)
 
     months: list[PauseMonth] = []
-    for month in _span(start, end):
-        last_day = _next_month(month) - (date(2000, 1, 2) - date(2000, 1, 1))
+    for month in month_starts(start, end):
+        last_day = last_of_month(month)
         inside = [
             pause for pause in records if pause.starts_on <= last_day and pause.ends_on >= month
         ]
@@ -92,7 +66,8 @@ def pause_days(database: Database, *, start: date, end: date) -> PauseDays:
                 month_end=last_day,
                 pauses=len(inside),
                 days=sum(
-                    _days_inside(pause, month_start=month, month_end=last_day) for pause in inside
+                    days_inside(pause.starts_on, pause.ends_on, start=month, end=last_day)
+                    for pause in inside
                 ),
                 clients=len({pause.client_id for pause in inside}),
             )

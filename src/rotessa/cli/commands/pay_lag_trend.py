@@ -10,17 +10,6 @@ from rotessa.cli.render import pay_lag_trend as view_render
 from rotessa.domain import pay_lag_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay lag trend report."""
-    parser = common.add_window(
-        actions,
-        "pay-lag-trend",
-        "how long a carer waited to be paid, month by month, and what is still owed",
-        handle_pay_lag_trend,
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_lag_trend(ctx: CliContext, args: argparse.Namespace) -> int:
     report = trend_rules.pay_lag_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_pay_lag_trend(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.pay_lag_trend_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-lag-trend",
+    "how long a carer waited to be paid, month by month, and what is still owed",
+    handle_pay_lag_trend,
+    dates="window",
+)

@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import medication as med_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -56,11 +56,7 @@ class MedicationClientReport:
 
 def medication_clients(database: Database, *, start: date, end: date) -> MedicationClientReport:
     """The doses due in the window, one client at a time, the most first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days = (end - start).days + 1
     counted: dict[str, list[int]] = {}
     for medication in med_store.in_force_between(database, start=start, end=end):

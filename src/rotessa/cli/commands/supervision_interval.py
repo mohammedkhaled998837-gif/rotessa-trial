@@ -10,17 +10,6 @@ from rotessa.cli.render import supervision_interval as view_render
 from rotessa.domain import supervision_interval as interval_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the supervision interval report."""
-    parser = common.add_window(
-        actions,
-        "supervision-interval",
-        "how far apart each carer's supervision conversations fall",
-        handle_supervision_interval,
-    )
-    common.add_csv(parser)
-
-
 def handle_supervision_interval(ctx: CliContext, args: argparse.Namespace) -> int:
     report = interval_rules.supervision_interval(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_supervision_interval(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.supervision_interval_text(report),
     )
     return 0
+
+
+register = common.report(
+    "supervision-interval",
+    "how far apart each carer's supervision conversations fall",
+    handle_supervision_interval,
+    dates="window",
+)

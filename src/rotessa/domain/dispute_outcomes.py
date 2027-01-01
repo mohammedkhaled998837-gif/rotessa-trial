@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import disputes as dispute_store
 from rotessa.store import parties as party_store
@@ -97,11 +97,7 @@ def settled(
     database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[SettledDispute]:
     """Every dispute decided in the window, with the funder it belongs to."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     wanted = funder_reference.strip().upper() if funder_reference else None
     rows: list[SettledDispute] = []
     for dispute in dispute_store.settled_between(database, start=start, end=end):

@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_tax as view_render
 from rotessa.domain import invoice_tax as tax_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice tax report."""
-    parser = common.add_window(
-        actions,
-        "invoice-tax",
-        "what the invoices charged in tax, month by month",
-        handle_invoice_tax,
-    )
-    common.add_csv(parser)
-
-
 def handle_invoice_tax(ctx: CliContext, args: argparse.Namespace) -> int:
     report = tax_rules.invoice_tax(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -38,3 +27,11 @@ def handle_invoice_tax(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.invoice_tax_csv(report) if args.csv else view_render.invoice_tax_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-tax",
+    "what the invoices charged in tax, month by month",
+    handle_invoice_tax,
+    dates="window",
+)

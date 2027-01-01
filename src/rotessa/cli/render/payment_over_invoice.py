@@ -2,35 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.payment_over_invoice import PaymentOverInvoiceReport
 
 
-def payment_over_invoice_text(report: PaymentOverInvoiceReport) -> str:
+def payment_over_invoice_table(report: PaymentOverInvoiceReport) -> ReportTable:
     """By invoice."""
-    body = listing(
-        report.rows,
-        "Every invoice takes no more than it asks for.",
-        ["Invoice", "Funder", "Total", "Received", "Excess"],
-        lambda row: [
-            row.number,
-            row.funder_reference,
-            money(row.total_cents),
-            money(row.received_cents),
-            money(row.excess_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {report.invoices} invoices across {report.funders} funders took "
-        f"{money(report.excess_cents)} more than they ask for"
-    )
-
-
-def payment_over_invoice_csv(report: PaymentOverInvoiceReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "invoice_id",
             "number",
             "funder_reference",
@@ -38,14 +18,30 @@ def payment_over_invoice_csv(report: PaymentOverInvoiceReport) -> str:
             "received_cents",
             "excess_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.invoice_id,
                 row.number,
                 row.funder_reference,
-                str(row.total_cents),
-                str(row.received_cents),
-                str(row.excess_cents),
+                row.total_cents,
+                row.received_cents,
+                row.excess_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Invoice", "Funder", "Total", "Received", "Excess"],
+        empty="Every invoice takes no more than it asks for.",
+        total=(
+            f"{report.invoices} invoices across {report.funders} funders took "
+            f"{money(report.excess_cents)} more than they ask for"
+        ),
+        display_rows=[
+            [
+                row.number,
+                row.funder_reference,
+                money(row.total_cents),
+                money(row.received_cents),
+                money(row.excess_cents),
             ]
             for row in report.rows
         ],

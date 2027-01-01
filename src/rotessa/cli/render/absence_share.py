@@ -2,33 +2,33 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.absence_share import AbsenceShare
 
 
-def absence_share_text(report: AbsenceShare) -> str:
+def absence_share_table(report: AbsenceShare) -> ReportTable:
     """Each carer's days lost and their share of the team's."""
-    body = listing(
-        report.carers,
-        "No absence in the window.",
-        ["Carer", "Name", "Days lost", "Share"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            str(row.days),
-            f"{report.share_bp(row) / 100:.1f}%",
+    return ReportTable(
+        fields=["carer", "name", "days", "share_bp"],
+        rows=[
+            (
+                row.carer_reference,
+                row.carer_name,
+                row.days,
+                report.share_bp(row),
+            )
+            for row in report.carers
         ],
-    )
-    return f"{body}\n  {report.days} days lost across the team"
-
-
-def absence_share_csv(report: AbsenceShare) -> str:
-    """The same rows as a file, one carer each."""
-    return csv_text(
-        ["carer", "name", "days", "share_bp"],
-        [
-            [row.carer_reference, row.carer_name, str(row.days), str(report.share_bp(row))]
+        headings=["Carer", "Name", "Days lost", "Share"],
+        empty="No absence in the window.",
+        total=(f"{report.days} days lost across the team"),
+        display_rows=[
+            [
+                row.carer_reference,
+                row.carer_name,
+                str(row.days),
+                f"{report.share_bp(row) / 100:.1f}%",
+            ]
             for row in report.carers
         ],
     )

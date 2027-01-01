@@ -10,17 +10,6 @@ from rotessa.cli.render import incident_weekday as view_render
 from rotessa.domain import incident_weekday as weekday_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the incident weekday report."""
-    parser = common.add_window(
-        actions,
-        "incident-weekday",
-        "which days of the week incidents happen on",
-        handle_incident_weekday,
-    )
-    common.add_csv(parser)
-
-
 def handle_incident_weekday(ctx: CliContext, args: argparse.Namespace) -> int:
     report = weekday_rules.incident_weekday(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_incident_weekday(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.incident_weekday_text(report),
     )
     return 0
+
+
+register = common.report(
+    "incident-weekday",
+    "which days of the week incidents happen on",
+    handle_incident_weekday,
+    dates="window",
+)

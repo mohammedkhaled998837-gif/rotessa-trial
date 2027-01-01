@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.specs.enums import IncidentSeverity
 from rotessa.store import incidents as incident_store
 from rotessa.store.database import Database
@@ -43,20 +43,10 @@ def incident_trend(database: Database, *, start: date, end: date) -> list[Incide
     A month with nothing in it is kept: a run of quiet months is what a review compares
     against, and a trend that drops them cannot show that something stopped.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counts: dict[date, list[int]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         counts[first] = [0, 0, 0]
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     for incident in incident_store.between(database, start=start, end=end):
         month = incident.occurred_on.replace(day=1)
         entry = counts.get(month)

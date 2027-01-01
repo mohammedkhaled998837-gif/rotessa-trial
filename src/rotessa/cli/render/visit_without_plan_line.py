@@ -2,45 +2,29 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.visit_without_plan_line import VisitWithoutPlanLineReport
 
 
-def visit_without_plan_line_text(report: VisitWithoutPlanLineReport) -> str:
+def visit_without_plan_line_table(report: VisitWithoutPlanLineReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every visit to a planned client came from the plan.",
-        ["Visit", "Client", "Day", "Task", "Minutes", "State"],
-        lambda row: [
-            row.visit_id,
-            row.client_reference,
-            row.visit_date.isoformat(),
-            row.task,
-            str(row.minutes),
-            row.state,
-        ],
-    )
-    return (
-        f"{body}\n  {report.visits} visits to {report.clients} planned clients carry no plan "
-        f"line, {report.minutes} minutes of care nobody agreed in the plan"
-    )
-
-
-def visit_without_plan_line_csv(report: VisitWithoutPlanLineReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["visit_id", "client_reference", "visit_date", "task", "minutes", "state"],
-        [
-            [
+    return ReportTable(
+        fields=["visit_id", "client_reference", "visit_date", "task", "minutes", "state"],
+        rows=[
+            (
                 row.visit_id,
                 row.client_reference,
                 row.visit_date.isoformat(),
                 row.task,
-                str(row.minutes),
+                row.minutes,
                 row.state,
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Visit", "Client", "Day", "Task", "Minutes", "State"],
+        empty="Every visit to a planned client came from the plan.",
+        total=(
+            f"{report.visits} visits to {report.clients} planned clients carry no plan "
+            f"line, {report.minutes} minutes of care nobody agreed in the plan"
+        ),
     )

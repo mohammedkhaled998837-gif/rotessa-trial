@@ -14,7 +14,7 @@ cli/        argument parsing, formatting, exit codes
 
 **specs** holds closed sets and the state machines. It imports nothing but
 `errors`. Adding a state means adding it here, and the schema test in
-`tests/test_migrations.py` fails if the database CHECK constraints do not also
+`tests/test_schema_enums.py` fails if the database CHECK constraints do not also
 allow it.
 
 **store** is the only layer that writes SQL. It exposes one function per

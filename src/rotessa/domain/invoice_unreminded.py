@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import reminders as reminder_store
 from rotessa.store.database import Database
@@ -47,11 +47,7 @@ class InvoiceUnreminded:
 
 def invoice_unreminded(database: Database, *, start: date, end: date) -> InvoiceUnreminded:
     """Which invoices fell due in the window and were never chased."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[UnchasedInvoice] = []
     for invoice in billing_store.ageing(database, as_of=end):
         if not start <= invoice.due_on <= end:

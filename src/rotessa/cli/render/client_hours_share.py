@@ -2,42 +2,37 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.client_hours_share import ClientHoursShare
 
 
-def client_hours_share_text(report: ClientHoursShare) -> str:
+def client_hours_share_table(report: ClientHoursShare) -> ReportTable:
     """Each client's visits, delivered hours and share of the rota."""
-    body = listing(
-        report.clients,
-        "No delivered care in the window.",
-        ["Client", "Name", "Visits", "Hours", "Share"],
-        lambda row: [
-            row.client_reference,
-            row.client_name,
-            str(row.visits),
-            signed_hours(row.minutes),
-            f"{report.share_bp(row) / 100:.1f}%",
+    return ReportTable(
+        fields=["client", "name", "visits", "minutes", "share_bp"],
+        rows=[
+            (
+                row.client_reference,
+                row.client_name,
+                row.visits,
+                row.minutes,
+                report.share_bp(row),
+            )
+            for row in report.clients
         ],
-    )
-    return (
-        f"{body}\n  {report.visits} visits, {report.minutes // 60}h "
-        f"{report.minutes % 60:02d}m delivered"
-    )
-
-
-def client_hours_share_csv(report: ClientHoursShare) -> str:
-    """The same rows as a file, one client each."""
-    return csv_text(
-        ["client", "name", "visits", "minutes", "share_bp"],
-        [
+        headings=["Client", "Name", "Visits", "Hours", "Share"],
+        empty="No delivered care in the window.",
+        total=(
+            f"{report.visits} visits, {report.minutes // 60}h {report.minutes % 60:02d}m delivered"
+        ),
+        display_rows=[
             [
                 row.client_reference,
                 row.client_name,
                 str(row.visits),
-                str(row.minutes),
-                str(report.share_bp(row)),
+                signed_hours(row.minutes),
+                f"{report.share_bp(row) / 100:.1f}%",
             ]
             for row in report.clients
         ],

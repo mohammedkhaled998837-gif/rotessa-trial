@@ -2,36 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money, signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.plan_endings import PlanEndings
 
 
-def plan_endings_text(report: PlanEndings) -> str:
+def plan_endings_table(report: PlanEndings) -> ReportTable:
     """Each plan that ends, the day it ends and what its week was worth."""
-    body = listing(
-        report.rows,
-        "No plan ends in the window.",
-        ["Client", "Version", "Ends", "A week", "Value"],
-        lambda row: [
-            f"{row.client_name} ({row.client_reference})",
-            str(row.version),
-            row.ends_on.isoformat(),
-            signed_hours(row.weekly_minutes),
-            money(row.weekly_value_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {len(report.rows)} plans ending across {report.clients} clients take "
-        f"{signed_hours(report.weekly_minutes)} hours a week and "
-        f"{money(report.weekly_value_cents)} a week of billing with them"
-    )
-
-
-def plan_endings_csv(report: PlanEndings) -> str:
-    """The same rows as a file, one plan each."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "client_reference",
             "client_name",
             "version",
@@ -39,14 +18,31 @@ def plan_endings_csv(report: PlanEndings) -> str:
             "weekly_minutes",
             "weekly_value_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.client_reference,
                 row.client_name,
+                row.version,
+                row.ends_on.isoformat(),
+                row.weekly_minutes,
+                row.weekly_value_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Client", "Version", "Ends", "A week", "Value"],
+        empty="No plan ends in the window.",
+        total=(
+            f"{len(report.rows)} plans ending across {report.clients} clients take "
+            f"{signed_hours(report.weekly_minutes)} hours a week and "
+            f"{money(report.weekly_value_cents)} a week of billing with them"
+        ),
+        display_rows=[
+            [
+                f"{row.client_name} ({row.client_reference})",
                 str(row.version),
                 row.ends_on.isoformat(),
-                str(row.weekly_minutes),
-                str(row.weekly_value_cents),
+                signed_hours(row.weekly_minutes),
+                money(row.weekly_value_cents),
             ]
             for row in report.rows
         ],

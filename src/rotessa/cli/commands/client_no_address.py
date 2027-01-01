@@ -10,16 +10,6 @@ from rotessa.cli.render import client_no_address as view_render
 from rotessa.domain import client_no_address as address_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client no address report."""
-    parser = actions.add_parser(
-        "client-no-address", help="which active clients have no address or access notes"
-    )
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_client_no_address)
-
-
 def handle_client_no_address(ctx: CliContext, args: argparse.Namespace) -> int:
     report = address_rules.client_no_address(ctx.database)
     ctx.emit(
@@ -38,3 +28,10 @@ def handle_client_no_address(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.client_no_address_text(report),
     )
     return 0
+
+
+register = common.report(
+    "client-no-address",
+    "which active clients have no address or access notes",
+    handle_client_no_address,
+)

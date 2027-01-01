@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.time_of_day import BANDS, band_of
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import medication as med_store
 from rotessa.store.database import Database
 
@@ -51,11 +51,7 @@ class RoundReport:
 
 def medication_rounds(database: Database, *, start: date, end: date) -> RoundReport:
     """The doses due in the window, band by band, with the empty bands kept."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days = (end - start).days + 1
     doses: dict[str, int] = {name: 0 for name, _ in BANDS}
     clients: dict[str, set[str]] = {name: set() for name, _ in BANDS}

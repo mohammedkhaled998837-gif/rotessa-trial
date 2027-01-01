@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import net_billing
 from rotessa.store.database import Database
 
@@ -70,14 +70,6 @@ class ConcentrationMonth:
         return sum(share.share_bp for share in self.shares[:3])
 
 
-def _check_window(start: date, end: date) -> None:
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
-
-
 def _shares(pairs: list[tuple[str, int]]) -> tuple[int, tuple[FunderShare, ...]]:
     """Add the billing up per funder and turn each part into a share of the whole.
 
@@ -108,7 +100,7 @@ def concentration(database: Database, *, start: date, end: date) -> Concentratio
     and an invoice issued in April for March's care is April's revenue as far as a
     contract's share of the year is concerned.
     """
-    _check_window(start, end)
+    check_window(start, end)
     billed, shares = _shares(
         list(net_billing.net_by_funder(database, start=start, end=end).items())
     )
@@ -124,16 +116,10 @@ def concentration_by_month(
     disappears from a trend is a month somebody has to explain, and the total it leaves
     behind has to survive it.
     """
-    _check_window(start, end)
+    check_window(start, end)
     by_month: dict[str, list[tuple[str, int]]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         by_month[first.isoformat()[:7]] = []
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     for month, reference, amount in net_billing.net_by_funder_month(database, start=start, end=end):
         by_month.setdefault(month, []).append((reference, amount))
     months: list[ConcentrationMonth] = []

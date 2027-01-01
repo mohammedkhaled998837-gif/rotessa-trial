@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.specs.enums import IncidentSeverity
 from rotessa.store import incidents as incident_store
 from rotessa.store.database import Database
@@ -52,35 +52,14 @@ class IncidentSeverityMix:
         return sum(month.high for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def incident_severity(database: Database, *, start: date, end: date) -> IncidentSeverityMix:
     """How serious each month's incidents were."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[Incident] = incident_store.between(database, start=start, end=end)
 
     months: list[SeverityMonth] = []
-    for month in _span(start, end):
-        in_month = [record for record in records if _month_start(record.occurred_on) == month]
+    for month in month_starts(start, end):
+        in_month = [record for record in records if month_start(record.occurred_on) == month]
         months.append(
             SeverityMonth(
                 month_start=month,

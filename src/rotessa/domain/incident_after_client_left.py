@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import ClientStatus
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
@@ -53,11 +53,7 @@ def incident_after_client_left(
     database: Database, *, start: date, end: date
 ) -> IncidentAfterClientLeftReport:
     """Which incidents in the window belong to a client who has left."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     recorded = 0
     rows: list[IncidentAfterClientLeft] = []
     for incident in incident_store.between(database, start=start, end=end):

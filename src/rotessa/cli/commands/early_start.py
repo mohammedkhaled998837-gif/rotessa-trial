@@ -10,17 +10,6 @@ from rotessa.cli.render import early_start as view_render
 from rotessa.domain import early_start as early_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the early start report."""
-    parser = common.add_window(
-        actions,
-        "early-start",
-        "which visits began before their window opened",
-        handle_early_start,
-    )
-    common.add_csv(parser)
-
-
 def handle_early_start(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = early_rules.early_starts(
         ctx.database, start=args.start, end=args.end, zone=ctx.clock.zone()
@@ -41,3 +30,11 @@ def handle_early_start(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.early_start_csv(rows) if args.csv else view_render.early_start_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "early-start",
+    "which visits began before their window opened",
+    handle_early_start,
+    dates="window",
+)

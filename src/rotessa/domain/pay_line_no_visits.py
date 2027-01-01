@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import coerce
 from rotessa.store import pay_lines as pay_line_store
@@ -53,11 +53,7 @@ class PayLineNoVisits:
 
 def pay_line_no_visits(database: Database, *, start: date, end: date) -> PayLineNoVisits:
     """Which live pay lines in the window pay money for no visits."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         PayLineWithoutVisits(
             pay_line_id=str(row["pay_line_id"]),

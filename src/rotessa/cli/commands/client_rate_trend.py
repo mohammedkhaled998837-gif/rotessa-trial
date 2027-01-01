@@ -10,17 +10,6 @@ from rotessa.cli.render import client_rate_trend as view_render
 from rotessa.domain import client_rate_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client rate trend report."""
-    parser = common.add_window(
-        actions,
-        "client-rate-trend",
-        "what each client was billed an hour, month by month",
-        handle_client_rate_trend,
-    )
-    common.add_csv(parser)
-
-
 def handle_client_rate_trend(ctx: CliContext, args: argparse.Namespace) -> int:
     report = trend_rules.client_rate_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_client_rate_trend(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.client_rate_trend_text(report),
     )
     return 0
+
+
+register = common.report(
+    "client-rate-trend",
+    "what each client was billed an hour, month by month",
+    handle_client_rate_trend,
+    dates="window",
+)

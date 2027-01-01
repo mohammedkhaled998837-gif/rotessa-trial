@@ -10,14 +10,6 @@ from rotessa.cli.render import round_size as view_render
 from rotessa.domain import round_size as round_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the round size report."""
-    parser = common.add_window(
-        actions, "round-size", "how many visits make up a carer's day", handle_round_size
-    )
-    common.add_csv(parser)
-
-
 def handle_round_size(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = round_rules.round_size(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -34,3 +26,11 @@ def handle_round_size(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.round_size_csv(rows) if args.csv else view_render.round_size_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "round-size",
+    "how many visits make up a carer's day",
+    handle_round_size,
+    dates="window",
+)

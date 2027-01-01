@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
@@ -53,11 +53,7 @@ def supervision_during_absence(
     database: Database, *, start: date, end: date
 ) -> SupervisionDuringAbsenceReport:
     """Which supervisions were held on a day the carer was away."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     absences: dict[str, list[tuple[date, date, str]]] = {}
     rows: list[SupervisionDuringAbsence] = []
     for session in supervision_store.between(database, start=start, end=end):

@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_issued_early as view_render
 from rotessa.domain import invoice_issued_early as issue_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice issued early report."""
-    parser = common.add_window(
-        actions,
-        "invoice-issued-early",
-        "which invoices went out before their billing period closed",
-        handle_invoice_issued_early,
-    )
-    common.add_csv(parser)
-
-
 def handle_invoice_issued_early(ctx: CliContext, args: argparse.Namespace) -> int:
     report = issue_rules.invoice_issued_early(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_invoice_issued_early(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.invoice_issued_early_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-issued-early",
+    "which invoices went out before their billing period closed",
+    handle_invoice_issued_early,
+    dates="window",
+)

@@ -2,48 +2,37 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.floor_topup import FloorTopupReport
 
 
-def floor_topup_text(report: FloorTopupReport) -> str:
+def floor_topup_table(report: FloorTopupReport) -> ReportTable:
     """Worst week first, because that is the money worth chasing."""
-    body = listing(
-        report.rows,
-        "No week in that window came in under its floor.",
-        ["Funder", "Week", "Short by", "Rate", "Worth"],
-        lambda row: [
-            row.funder_reference,
-            row.week_start.isoformat(),
-            f"{row.shortfall_minutes} min",
-            f"{row.rate_cents / 100:.2f}",
-            f"{row.value_cents / 100:.2f}",
+    return ReportTable(
+        fields=["funder_reference", "week_start", "shortfall_minutes", "rate_cents", "value_cents"],
+        rows=[
+            (
+                row.funder_reference,
+                row.week_start.isoformat(),
+                row.shortfall_minutes,
+                row.rate_cents,
+                row.value_cents,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.weeks} weeks under the floor across {report.funders} contracts, "
-        f"{report.minutes} minutes worth {report.value_cents / 100:.2f}"
-    )
-
-
-def floor_topup_csv(report: FloorTopupReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
-            "funder_reference",
-            "week_start",
-            "shortfall_minutes",
-            "rate_cents",
-            "value_cents",
-        ],
-        [
+        headings=["Funder", "Week", "Short by", "Rate", "Worth"],
+        empty="No week in that window came in under its floor.",
+        total=(
+            f"{report.weeks} weeks under the floor across {report.funders} contracts, "
+            f"{report.minutes} minutes worth {report.value_cents / 100:.2f}"
+        ),
+        display_rows=[
             [
                 row.funder_reference,
                 row.week_start.isoformat(),
-                str(row.shortfall_minutes),
-                str(row.rate_cents),
-                str(row.value_cents),
+                f"{row.shortfall_minutes} min",
+                f"{row.rate_cents / 100:.2f}",
+                f"{row.value_cents / 100:.2f}",
             ]
             for row in report.rows
         ],

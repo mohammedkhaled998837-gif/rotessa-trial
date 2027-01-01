@@ -199,9 +199,13 @@ class Database:
                 context={"reason": str(exc)},
             ) from exc
         except sqlite3.OperationalError as exc:
-            # An empty file, or one from another program, answers every question with "no such
-            # table". That is not a broken statement: it is a database nobody has set up, and the
-            # operator needs the one command that sets it up rather than the SQL that failed.
+            missing = "no such table" in str(exc) or "no such column" in str(exc)
+            if missing and self._needs_migration():
+                raise StorageError(
+                    "the database needs migrating",
+                    hint="run: rotessa db migrate",
+                    context={"path": str(self._path) if self._path else "in memory"},
+                ) from exc
             if "no such table" in str(exc):
                 raise StorageError(
                     "the database has not been set up",
@@ -212,6 +216,20 @@ class Database:
                 "the database could not run the statement",
                 context={"reason": str(exc)},
             ) from exc
+
+    def _needs_migration(self) -> bool:
+        """Inspect the ledger without creating it or retrying a failed statement."""
+        from rotessa.store.migrations import MIGRATIONS
+
+        ledger = self._connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+        if ledger is None:
+            return False
+        applied = {
+            row[0] for row in self._connection.execute("SELECT version FROM schema_migrations")
+        }
+        return bool(applied) and any(step.version not in applied for step in MIGRATIONS)
 
     def query_all(self, sql: str, parameters: tuple[object, ...] = ()) -> list[sqlite3.Row]:
         return list(self.execute(sql, parameters).fetchall())

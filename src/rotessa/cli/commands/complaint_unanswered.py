@@ -10,17 +10,6 @@ from rotessa.cli.render import complaint_unanswered as view_render
 from rotessa.domain import complaint_unanswered as unanswered_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the complaint unanswered report."""
-    parser = actions.add_parser(
-        "complaint-unanswered", help="which complaints have no answer, and how long they waited"
-    )
-    parser.add_argument("--as-of", type=common.iso_date)
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_complaint_unanswered)
-
-
 def handle_complaint_unanswered(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = unanswered_rules.complaint_unanswered(ctx.database, as_of=as_of)
@@ -40,3 +29,11 @@ def handle_complaint_unanswered(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.complaint_unanswered_text(report),
     )
     return 0
+
+
+register = common.report(
+    "complaint-unanswered",
+    "which complaints have no answer, and how long they waited",
+    handle_complaint_unanswered,
+    dates="as-of",
+)

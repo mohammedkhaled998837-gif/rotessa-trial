@@ -2,25 +2,23 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.funder_no_cap import FunderNoCap
 
 
-def funder_no_cap_text(report: FunderNoCap) -> str:
+def funder_no_cap_table(report: FunderNoCap) -> ReportTable:
     """The most clients first."""
-    body = listing(
-        report.rows,
-        "Every funder has a weekly cap.",
-        ["Funder", "Name", "Clients"],
-        lambda row: [row.funder_reference, row.funder_name, str(row.clients)],
-    )
-    return f"{body}\n  {report.funders} funders have no weekly cap agreed"
-
-
-def funder_no_cap_csv(report: FunderNoCap) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["funder_reference", "funder_name", "clients"],
-        [[row.funder_reference, row.funder_name, str(row.clients)] for row in report.rows],
+    return ReportTable(
+        fields=["funder_reference", "funder_name", "clients"],
+        rows=[
+            (
+                row.funder_reference,
+                row.funder_name,
+                row.clients,
+            )
+            for row in report.rows
+        ],
+        headings=["Funder", "Name", "Clients"],
+        empty="Every funder has a weekly cap.",
+        total=(f"{report.funders} funders have no weekly cap agreed"),
     )

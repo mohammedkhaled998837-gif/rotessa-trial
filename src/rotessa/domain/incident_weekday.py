@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import IncidentSeverity
 from rotessa.store import incidents as incident_store
 from rotessa.store.database import Database
@@ -61,11 +61,7 @@ class WeekdayIncidentReport:
 
 def incident_weekday(database: Database, *, start: date, end: date) -> WeekdayIncidentReport:
     """The incidents in the window, counted on the day they happened."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counts = {severity: [0] * 7 for severity in IncidentSeverity}
     for incident in incident_store.between(database, start=start, end=end):
         counts[incident.severity][incident.occurred_on.weekday()] += 1

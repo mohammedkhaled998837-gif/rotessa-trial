@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_views
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store.database import Database
 
@@ -55,11 +55,7 @@ class CreditShare:
 
 def credit_share(database: Database, *, start: date, end: date) -> CreditShare:
     """Credits against billing, one funder at a time, the heaviest share first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     credited = {
         row.funder_reference: (row.lines, row.amount_cents)
         for row in money_views.credits_by_funder(database, start=start, end=end)

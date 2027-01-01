@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_store
 from rotessa.store import visits as visit_store
@@ -48,11 +48,7 @@ class PayMissing:
 
 def pay_missing(database: Database, *, start: date, end: date) -> PayMissing:
     """Which carers delivered care in the window with no pay line covering it."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     delivered: dict[str, list[int]] = {}
     for visit in visit_store.completed_between(database, start=start, end=end):
         if visit.carer_id is None:

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import ComplaintState
 from rotessa.store import complaints as complaint_store
 from rotessa.store import parties as client_store
@@ -52,11 +52,7 @@ class ComplaintNoOutcome:
 
 def complaint_no_outcome(database: Database, *, start: date, end: date) -> ComplaintNoOutcome:
     """Which complaints received in the window were closed with no outcome."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     closed = 0
     rows: list[ComplaintWithoutOutcome] = []
     for complaint in complaint_store.between(database, start=start, end=end):

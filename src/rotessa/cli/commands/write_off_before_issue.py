@@ -10,17 +10,6 @@ from rotessa.cli.render import write_off_before_issue as view_render
 from rotessa.domain import write_off_before_issue as write_off_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the write off before issue report."""
-    parser = common.add_window(
-        actions,
-        "write-off-before-issue",
-        "which write-offs were recorded before their invoice was issued",
-        handle_write_off_before_issue,
-    )
-    common.add_csv(parser)
-
-
 def handle_write_off_before_issue(ctx: CliContext, args: argparse.Namespace) -> int:
     report = write_off_rules.write_off_before_issue(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_write_off_before_issue(ctx: CliContext, args: argparse.Namespace) -> 
         else view_render.write_off_before_issue_text(report),
     )
     return 0
+
+
+register = common.report(
+    "write-off-before-issue",
+    "which write-offs were recorded before their invoice was issued",
+    handle_write_off_before_issue,
+    dates="window",
+)

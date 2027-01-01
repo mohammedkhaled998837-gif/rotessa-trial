@@ -10,17 +10,6 @@ from rotessa.cli.render import lost_visits as view_render
 from rotessa.domain import lost_visits as loss_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the lost visits report."""
-    parser = common.add_window(
-        actions,
-        "lost-visits",
-        "missed and cancelled care, and what the missed part was worth",
-        handle_lost_visits,
-    )
-    common.add_csv(parser)
-
-
 def handle_lost_visits(ctx: CliContext, args: argparse.Namespace) -> int:
     report = loss_rules.lost_visits(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_lost_visits(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.lost_visits_text(report),
     )
     return 0
+
+
+register = common.report(
+    "lost-visits",
+    "missed and cancelled care, and what the missed part was worth",
+    handle_lost_visits,
+    dates="window",
+)

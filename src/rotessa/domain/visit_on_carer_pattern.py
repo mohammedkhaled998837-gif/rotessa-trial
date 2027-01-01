@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.carers import WEEKDAY_NAMES
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as client_store
 from rotessa.store import visit_reports as visit_store
@@ -50,11 +50,7 @@ class VisitOnCarerPattern:
 
 def visit_on_carer_pattern(database: Database, *, start: date, end: date) -> VisitOnCarerPattern:
     """Which visits in the window fall on a carer's never-work day."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         VisitOnPatternDay(
             visit_id=str(row["visit_id"]),

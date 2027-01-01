@@ -2,38 +2,24 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.training_no_provider import TrainingNoProvider
 
 
-def training_no_provider_text(report: TrainingNoProvider) -> str:
+def training_no_provider_table(report: TrainingNoProvider) -> ReportTable:
     """By carer."""
-    body = listing(
-        report.rows,
-        "Every course names who taught it.",
-        ["Carer", "Name", "Course", "Completed"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            row.course,
-            row.completed_on.isoformat(),
-        ],
-    )
-    return f"{body}\n  {report.courses} courses name no provider"
-
-
-def training_no_provider_csv(report: TrainingNoProvider) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "carer_name", "course", "completed_on"],
-        [
-            [
+    return ReportTable(
+        fields=["carer_reference", "carer_name", "course", "completed_on"],
+        rows=[
+            (
                 row.carer_reference,
                 row.carer_name,
                 row.course,
                 row.completed_on.isoformat(),
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Carer", "Name", "Course", "Completed"],
+        empty="Every course names who taught it.",
+        total=(f"{report.courses} courses name no provider"),
     )

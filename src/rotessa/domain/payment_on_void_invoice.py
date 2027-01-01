@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
@@ -44,11 +44,7 @@ class PaymentOnVoid:
 
 def payment_on_void_invoice(database: Database, *, start: date, end: date) -> PaymentOnVoid:
     """Which payments received in the window were taken against a void invoice."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         PaymentOnVoidInvoice(
             payment_id=str(row["payment_id"]),

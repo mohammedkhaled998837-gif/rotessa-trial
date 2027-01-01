@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import CarerStatus
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -58,11 +58,7 @@ class CarerOvertime:
 
 def carer_overtime(database: Database, *, start: date, end: date) -> CarerOvertime:
     """Which carers are booked past their contracted hours in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days = (end - start).days + 1
     weeks = max(1, -(-days // 7))
     booked = visit_store.committed_minutes_by_carer(database, start=start, end=end)

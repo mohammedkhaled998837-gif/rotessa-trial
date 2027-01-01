@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import median
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
@@ -61,11 +61,7 @@ class AbsenceInterviewLag:
 
 def absence_interview_lag(database: Database, *, start: date, end: date) -> AbsenceInterviewLag:
     """How long after each return the interview was held."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[InterviewLag] = []
     for absence in absence_store.between(database, start=start, end=end):
         if absence.ends_on is None or not start <= absence.ends_on <= end:

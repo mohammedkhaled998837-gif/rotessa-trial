@@ -10,14 +10,6 @@ from rotessa.cli.render import pay_mix as view_render
 from rotessa.domain import pay_mix as mix_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay mix report."""
-    parser = common.add_window(
-        actions, "pay-mix", "the pay run split between employed staff and bank", handle_pay_mix
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_mix(ctx: CliContext, args: argparse.Namespace) -> int:
     mix = mix_rules.pay_mix(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_pay_mix(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.pay_mix_csv(mix) if args.csv else view_render.pay_mix_text(mix),
     )
     return 0
+
+
+register = common.report(
+    "pay-mix",
+    "the pay run split between employed staff and bank",
+    handle_pay_mix,
+    dates="window",
+)

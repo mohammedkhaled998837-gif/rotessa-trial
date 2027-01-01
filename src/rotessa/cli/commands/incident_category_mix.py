@@ -10,17 +10,6 @@ from rotessa.cli.render import incident_category_mix as view_render
 from rotessa.domain import incident_category_mix as category_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the incident category report."""
-    parser = common.add_window(
-        actions,
-        "incident-category-mix",
-        "what kind of incident each month held, and which kind carried it",
-        handle_incident_category_mix,
-    )
-    common.add_csv(parser)
-
-
 def handle_incident_category_mix(ctx: CliContext, args: argparse.Namespace) -> int:
     report = category_rules.incident_category_mix(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_incident_category_mix(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.incident_category_mix_text(report),
     )
     return 0
+
+
+register = common.report(
+    "incident-category-mix",
+    "what kind of incident each month held, and which kind carried it",
+    handle_incident_category_mix,
+    dates="window",
+)

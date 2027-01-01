@@ -106,3 +106,17 @@ def expiring_before_issue(database: Database, *, start: date, end: date) -> list
         "AND d.expires_on < d.issued_on ORDER BY d.issued_on, c.reference",
         (store_day(start), store_day(end)),
     )
+
+
+def latest_by_carer(database: Database) -> dict[str, dict[CredentialKind, CarerCredential]]:
+    """Newest issue of each kind for each carer, in one read."""
+    rows = database.query_all(
+        f"SELECT {_COLUMNS} FROM (SELECT *, row_number() OVER "
+        "(PARTITION BY carer_id, kind ORDER BY issued_on DESC) AS position "
+        "FROM carer_credentials) WHERE position = 1"
+    )
+    result: dict[str, dict[CredentialKind, CarerCredential]] = {}
+    for row in rows:
+        credential = to_record(row)
+        result.setdefault(credential.carer_id, {})[credential.kind] = credential
+    return result

@@ -10,17 +10,6 @@ from rotessa.cli.render import notice as notice_render
 from rotessa.domain import notice as notice_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the contracts ending report."""
-    parser = common.add_window(
-        actions,
-        "contracts-ending",
-        "which contracts end in a window, and what is still booked after they do",
-        handle_contracts_ending,
-    )
-    common.add_csv(parser)
-
-
 def handle_contracts_ending(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = notice_rules.ending_contracts(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_contracts_ending(ctx: CliContext, args: argparse.Namespace) -> int:
         notice_render.ending_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "contracts-ending",
+    "which contracts end in a window, and what is still booked after they do",
+    handle_contracts_ending,
+    dates="window",
+)

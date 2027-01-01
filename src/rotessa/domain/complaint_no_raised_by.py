@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import complaints as complaint_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -44,11 +44,7 @@ class ComplaintNoRaisedBy:
 
 def complaint_no_raised_by(database: Database, *, start: date, end: date) -> ComplaintNoRaisedBy:
     """Which complaints received in the window do not say who raised them."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     received = 0
     rows: list[ComplaintWithoutRaisedBy] = []
     for complaint in complaint_store.between(database, start=start, end=end):

@@ -457,9 +457,10 @@ def handle_open_complaints(ctx: CliContext, args: argparse.Namespace) -> int:
 
 def handle_unpaid_pay(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of if args.as_of is not None else ctx.clock.today()
-    rows = payroll.unpaid_runs(ctx.database, as_of=as_of)
-    ctx.emit([render.unpaid_pay_payload(run) for run in rows], render.unpaid_pay_text(rows))
-    return 1 if rows else 0
+    report = payroll.open_payroll(ctx.database, as_of=as_of)
+    payload = [render.unpaid_pay_payload(run) for run in report.overdue]
+    ctx.emit(payload, render.unpaid_pay_text(report))
+    return 1 if report.overdue else 0
 
 
 def handle_dispute_ageing(ctx: CliContext, args: argparse.Namespace) -> int:

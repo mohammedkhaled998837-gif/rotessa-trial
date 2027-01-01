@@ -10,14 +10,6 @@ from rotessa.cli.render import pay_per_delivered_hour as view_render
 from rotessa.domain import pay_per_delivered_hour as hour_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay per delivered hour report."""
-    parser = common.add_window(
-        actions, "pay-per-delivered-hour", "what an hour of delivered care cost in pay", handle_hour
-    )
-    common.add_csv(parser)
-
-
 def handle_hour(ctx: CliContext, args: argparse.Namespace) -> int:
     report = hour_rules.pay_per_delivered_hour(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_hour(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.pay_per_delivered_hour_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-per-delivered-hour",
+    "what an hour of delivered care cost in pay",
+    handle_hour,
+    dates="window",
+)

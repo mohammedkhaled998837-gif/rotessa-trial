@@ -10,14 +10,6 @@ from rotessa.cli.render import visits_by_week as view_render
 from rotessa.domain import visits_by_week as volume_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the weekly volume report."""
-    parser = common.add_window(
-        actions, "visits-by-week", "the volume of care week by week", handle_visits_by_week
-    )
-    common.add_csv(parser)
-
-
 def handle_visits_by_week(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = volume_rules.visits_by_week(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_visits_by_week(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.visits_by_week_csv(rows) if args.csv else view_render.visits_by_week_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "visits-by-week",
+    "the volume of care week by week",
+    handle_visits_by_week,
+    dates="window",
+)

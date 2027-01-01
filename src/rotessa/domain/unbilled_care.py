@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.store import billing_reports
 from rotessa.store import care as care_store
@@ -63,11 +63,7 @@ class UnbilledCare:
 
 def unbilled_care(database: Database, *, start: date, end: date) -> UnbilledCare:
     """Each client's delivered care against the minutes billed for them in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rates = DayRates(database)
     delivered: dict[str, int] = {}
     worth: dict[str, int] = {}

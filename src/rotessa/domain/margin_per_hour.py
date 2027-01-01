@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_figures
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import care as care_store
 from rotessa.store.database import Database
 
@@ -65,11 +65,7 @@ class MarginPerHour:
 
 def margin_per_hour(database: Database, *, start: date, end: date) -> MarginPerHour:
     """The margin an hour of care left, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     delivered: dict[date, int] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         month = movement.day_on.replace(day=1)

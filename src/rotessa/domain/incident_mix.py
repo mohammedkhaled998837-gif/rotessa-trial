@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import IncidentCategory, IncidentSeverity
 from rotessa.store import incidents as incident_store
 from rotessa.store.database import Database
@@ -69,11 +69,7 @@ def incident_mix(database: Database, *, start: date, end: date) -> IncidentMix:
     review is comparing against, and a table that only shows what happened cannot show
     that something stopped happening.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counts: dict[str, list[int]] = {str(category): [0, 0, 0] for category in CATEGORIES}
     for incident in incident_store.between(database, start=start, end=end):
         entry = counts.setdefault(str(incident.category), [0, 0, 0])

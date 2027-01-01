@@ -10,17 +10,6 @@ from rotessa.cli.render import client_concentration as view_render
 from rotessa.domain import client_concentration as share_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client concentration report."""
-    parser = common.add_window(
-        actions,
-        "client-concentration",
-        "how much of the billing one client carries",
-        handle_client_concentration,
-    )
-    common.add_csv(parser)
-
-
 def handle_client_concentration(ctx: CliContext, args: argparse.Namespace) -> int:
     report = share_rules.client_concentration(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -38,3 +27,11 @@ def handle_client_concentration(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.client_concentration_text(report),
     )
     return 0
+
+
+register = common.report(
+    "client-concentration",
+    "how much of the billing one client carries",
+    handle_client_concentration,
+    dates="window",
+)

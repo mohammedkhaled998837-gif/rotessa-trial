@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import disputes as dispute_store
 from rotessa.store.database import Database
@@ -49,11 +49,7 @@ class DisputeOnPaid:
 
 def dispute_on_paid_invoice(database: Database, *, start: date, end: date) -> DisputeOnPaid:
     """Which disputes in the window were opened on a paid invoice."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         DisputeOnPaidInvoice(
             dispute_id=str(row["dispute_id"]),

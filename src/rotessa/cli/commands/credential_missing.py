@@ -29,10 +29,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 
 def handle_credential_missing(ctx: CliContext, args: argparse.Namespace) -> int:
     report = missing_rules.credential_missing(ctx.database, kind=args.kind)
-    ctx.emit(
-        [{"carer_reference": row.carer_reference} for row in report.rows],
-        view_render.credential_missing_csv(report)
-        if args.csv
-        else view_render.credential_missing_text(report),
-    )
+    common.emit_table(ctx, args, view_render.credential_missing_table(report))
     return 0

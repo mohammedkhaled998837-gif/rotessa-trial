@@ -23,18 +23,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 def handle_rota_unpublished(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = publish_rules.rota_unpublished(ctx.database, as_of=as_of, weeks=args.weeks)
-    ctx.emit(
-        [
-            {
-                "week_start": row.week_start.isoformat(),
-                "week_end": row.week_end.isoformat(),
-                "visits": row.visits,
-                "unassigned": row.unassigned,
-            }
-            for row in report.rows
-        ],
-        view_render.rota_unpublished_csv(report)
-        if args.csv
-        else view_render.rota_unpublished_text(report),
-    )
+    common.emit_table(ctx, args, view_render.rota_unpublished_table(report))
     return 0

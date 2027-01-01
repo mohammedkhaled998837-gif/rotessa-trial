@@ -18,7 +18,7 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.domain.funding import charge_for
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import parties as client_store
 from rotessa.store import visits as visit_store
@@ -64,11 +64,7 @@ def client_cost(database: Database, *, start: date, end: date) -> ClientCostRepo
     report's question. A client with no delivered care is left out rather than shown at
     zero, because a client nobody has been to is the silence report's finding.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     minutes: dict[str, int] = {}
     cost: dict[str, int] = {}
     rates = DayRates(database)

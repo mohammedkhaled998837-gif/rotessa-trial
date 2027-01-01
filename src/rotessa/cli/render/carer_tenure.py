@@ -2,37 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money, signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.carer_tenure import CarerTenure
 
 
-def carer_tenure_text(report: CarerTenure) -> str:
+def carer_tenure_table(report: CarerTenure) -> ReportTable:
     """Each carer's stay, the care they delivered and what it cost."""
-    body = listing(
-        report.rows,
-        "No carers on the books.",
-        ["Carer", "Status", "Joined", "Months", "Hours", "Pay"],
-        lambda row: [
-            f"{row.carer_name} ({row.carer_reference})",
-            row.status,
-            row.joined_on.isoformat(),
-            str(row.months),
-            signed_hours(row.delivered_minutes),
-            money(row.pay_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {len(report.active)} carers on the books, a median of "
-        f"{report.median_months} months; {len(report.leavers)} have left, a median stay of "
-        f"{report.leaver_median_months} months"
-    )
-
-
-def carer_tenure_csv(report: CarerTenure) -> str:
-    """The same rows as a file, one carer each."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "carer_reference",
             "carer_name",
             "status",
@@ -41,15 +19,33 @@ def carer_tenure_csv(report: CarerTenure) -> str:
             "delivered_minutes",
             "pay_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.carer_reference,
                 row.carer_name,
                 row.status,
                 row.joined_on.isoformat(),
+                row.months,
+                row.delivered_minutes,
+                row.pay_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Status", "Joined", "Months", "Hours", "Pay"],
+        empty="No carers on the books.",
+        total=(
+            f"{len(report.active)} carers on the books, a median of "
+            f"{report.median_months} months; {len(report.leavers)} have left, a median stay of "
+            f"{report.leaver_median_months} months"
+        ),
+        display_rows=[
+            [
+                f"{row.carer_name} ({row.carer_reference})",
+                row.status,
+                row.joined_on.isoformat(),
                 str(row.months),
-                str(row.delivered_minutes),
-                str(row.pay_cents),
+                signed_hours(row.delivered_minutes),
+                money(row.pay_cents),
             ]
             for row in report.rows
         ],

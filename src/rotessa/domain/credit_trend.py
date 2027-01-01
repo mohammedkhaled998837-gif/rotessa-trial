@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import billing as billing_store
 from rotessa.store import credits as credit_store
 from rotessa.store.database import Database
@@ -67,11 +67,7 @@ def _billed_by_month(database: Database, *, start: date, end: date) -> dict[date
 
 def credit_trend(database: Database, *, start: date, end: date) -> CreditTrend:
     """The credits issued in the window, month by month, against that month's billing."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     notes: dict[date, list[int]] = {}
     for note in credit_store.between(database, start=start, end=end):
         entry = notes.setdefault(note.issued_on.replace(day=1), [0, 0])
@@ -79,15 +75,9 @@ def credit_trend(database: Database, *, start: date, end: date) -> CreditTrend:
         entry[1] += note.amount_cents
     billed_cents = _billed_by_month(database, start=start, end=end)
     months: dict[date, list[int]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         entry = notes.get(first, [0, 0])
         months[first] = [entry[0], entry[1], billed_cents.get(first, 0)]
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     return CreditTrend(
         months=tuple(
             CreditMonth(

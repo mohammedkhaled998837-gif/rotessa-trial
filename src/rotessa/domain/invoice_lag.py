@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
@@ -64,11 +64,7 @@ def invoice_lag(database: Database, *, start: date, end: date) -> InvoiceLag:
     The window is the day the invoice was issued, so a period that was billed late is
     counted in the month the bill went out rather than the month the care happened.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     totals: dict[str, list[int]] = {}
     drafts = sum(
         invoice.state.value == "draft" and start <= invoice.period_end <= end

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -55,11 +55,7 @@ def incident_closed_early(
     database: Database, *, start: date, end: date
 ) -> IncidentClosedEarlyReport:
     """Which incidents in the window were closed before they happened."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         IncidentClosedEarly(
             incident_id=str(row["incident_id"]),

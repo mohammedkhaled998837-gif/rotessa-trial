@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -54,11 +54,7 @@ class VisitNoNote:
 
 def visit_no_note(database: Database, *, start: date, end: date) -> VisitNoNote:
     """Which carers completed visits in the window without writing a note."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits: Sequence[Visit] = visit_store.completed_between(database, start=start, end=end)
 
     completed: dict[str, int] = {}

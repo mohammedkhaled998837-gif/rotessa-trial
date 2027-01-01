@@ -10,17 +10,6 @@ from rotessa.cli.render import carer_cost_trend as view_render
 from rotessa.domain import carer_cost_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the carer cost trend report."""
-    parser = common.add_window(
-        actions,
-        "carer-cost-trend",
-        "what an hour of each carer's work cost in pay, month by month",
-        handle_carer_cost_trend,
-    )
-    common.add_csv(parser)
-
-
 def handle_carer_cost_trend(ctx: CliContext, args: argparse.Namespace) -> int:
     report = trend_rules.carer_cost_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_carer_cost_trend(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.carer_cost_trend_text(report),
     )
     return 0
+
+
+register = common.report(
+    "carer-cost-trend",
+    "what an hour of each carer's work cost in pay, month by month",
+    handle_carer_cost_trend,
+    dates="window",
+)

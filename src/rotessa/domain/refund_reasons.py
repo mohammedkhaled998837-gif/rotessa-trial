@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start
 from rotessa.store import refunds as refund_store
 from rotessa.store.coerce import day
 from rotessa.store.database import Database
@@ -52,23 +52,15 @@ class RefundReasons:
         return len({row.reason for row in self.rows})
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
 def refund_reasons(database: Database, *, start: date, end: date) -> RefundReasons:
     """What went back to funders in each month, grouped by the reason written down."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = refund_store.between_with_invoice(database, start=start, end=end)
 
     totals: dict[date, int] = {}
     counts: dict[tuple[date, str], list[int]] = {}
     for row in rows:
-        month = _month_start(day(str(row["refunded_on"]), column="refunded_on"))
+        month = month_start(day(str(row["refunded_on"]), column="refunded_on"))
         amount = int(row["amount_cents"])
         totals[month] = totals.get(month, 0) + amount
         counts.setdefault((month, str(row["reason"])), []).append(amount)

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as client_store
 from rotessa.store import trainings as training_store
@@ -67,11 +67,7 @@ def visit_with_lapsed_training(
     database: Database, *, start: date, end: date
 ) -> VisitWithLapsedTrainingReport:
     """Which delivered visits ran on training that had already expired."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits = visit_store.completed_between(database, start=start, end=end)
     by_carer: dict[str, dict[str, list[Training]]] = {}
     rows: list[VisitWithLapsedTraining] = []

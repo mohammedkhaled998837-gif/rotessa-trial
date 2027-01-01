@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import medication as medication_store
 from rotessa.store import parties as client_store
@@ -55,11 +55,7 @@ def medication_event_no_visit(
     database: Database, *, start: date, end: date
 ) -> MedicationEventNoVisit:
     """Which doses in the window carry no visit."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         DoseWithoutVisit(
             event_id=str(row["event_id"]),

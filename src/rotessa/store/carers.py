@@ -124,10 +124,11 @@ def skills_for(database: Database, carer_id: str) -> list[str]:
     return [str(row["skill"]) for row in rows]
 
 
-def carers_with_skill(database: Database, skill: str) -> list[str]:
+def carers_with_skill(database: Database, skill: str, *, exact: bool = False) -> list[str]:
     """Every carer id holding a skill, in one query."""
     rows = database.query_all(
-        "SELECT carer_id FROM carer_skills WHERE skill = ?", (skill.strip().lower(),)
+        "SELECT carer_id FROM carer_skills WHERE skill = ?",
+        (skill if exact else skill.strip().lower(),),
     )
     return [str(row["carer_id"]) for row in rows]
 
@@ -274,3 +275,11 @@ def skill_counts(database: Database) -> dict[str, int]:
         (str(CarerStatus.ACTIVE),),
     )
     return {str(row["skill"]): int(str(row["carers"])) for row in rows}
+
+
+def pattern_notes(database: Database, weekday: int) -> dict[str, str]:
+    """Carers who never work this weekday and their notes, including empty notes."""
+    rows = database.query_all(
+        "SELECT carer_id, note FROM carer_patterns WHERE weekday = ?", (weekday,)
+    )
+    return {str(row["carer_id"]): str(row["note"]) for row in rows}

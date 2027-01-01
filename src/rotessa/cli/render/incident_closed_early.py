@@ -2,36 +2,14 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.incident_closed_early import IncidentClosedEarlyReport
 
 
-def incident_closed_early_text(report: IncidentClosedEarlyReport) -> str:
+def incident_closed_early_table(report: IncidentClosedEarlyReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every incident is closed after it happened.",
-        ["Incident", "Client", "Happened", "Closed", "Days backwards", "Level"],
-        lambda row: [
-            row.incident_id,
-            row.client_reference,
-            row.occurred_on.isoformat(),
-            row.closed_on.isoformat(),
-            str(row.days_backwards),
-            row.severity,
-        ],
-    )
-    return (
-        f"{body}\n  {report.incidents} of {report.recorded} incidents were closed before they "
-        f"happened, {report.high} of them high"
-    )
-
-
-def incident_closed_early_csv(report: IncidentClosedEarlyReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "incident_id",
             "client_reference",
             "occurred_on",
@@ -39,15 +17,21 @@ def incident_closed_early_csv(report: IncidentClosedEarlyReport) -> str:
             "days_backwards",
             "severity",
         ],
-        [
-            [
+        rows=[
+            (
                 row.incident_id,
                 row.client_reference,
                 row.occurred_on.isoformat(),
                 row.closed_on.isoformat(),
-                str(row.days_backwards),
+                row.days_backwards,
                 row.severity,
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Incident", "Client", "Happened", "Closed", "Days backwards", "Level"],
+        empty="Every incident is closed after it happened.",
+        total=(
+            f"{report.incidents} of {report.recorded} incidents were closed before they "
+            f"happened, {report.high} of them high"
+        ),
     )

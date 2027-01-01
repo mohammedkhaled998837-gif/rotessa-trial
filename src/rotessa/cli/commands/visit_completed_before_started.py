@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_completed_before_started as view_render
 from rotessa.domain import visit_completed_before_started as visit_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit completed before started report."""
-    parser = common.add_window(
-        actions,
-        "visit-completed-before-started",
-        "which visits are completed before they started",
-        handle_visit_completed_before_started,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_completed_before_started(ctx: CliContext, args: argparse.Namespace) -> int:
     report = visit_rules.visit_completed_before_started(
         ctx.database, start=args.start, end=args.end
@@ -42,3 +31,11 @@ def handle_visit_completed_before_started(ctx: CliContext, args: argparse.Namesp
         else view_render.visit_completed_before_started_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-completed-before-started",
+    "which visits are completed before they started",
+    handle_visit_completed_before_started,
+    dates="window",
+)

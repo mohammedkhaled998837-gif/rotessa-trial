@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from datetime import date
+from typing import Literal, Protocol, TypeVar
 
 from rotessa.cli.context import CliContext
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.clock import parse_date
 from rotessa.domain import parties as party_parties
 from rotessa.domain.timeframe import parse_clock
@@ -180,3 +183,59 @@ def rate_bp(text: str) -> int:
         return parse_rate_bp(text, field="rate")
     except InputError as exc:
         raise argparse.ArgumentTypeError(exc.message) from exc
+
+
+def report(
+    name: str,
+    help_text: str,
+    handler: Callable[[CliContext, argparse.Namespace], int],
+    *,
+    dates: Literal["window", "as-of"] | None = None,
+) -> Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None]:
+    """Register a table with the standard output options and its date arguments."""
+
+    def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+        if dates == "window":
+            parser = add_window(actions, name, help_text, handler)
+        else:
+            parser = actions.add_parser(name, help=help_text)
+            if dates == "as-of":
+                parser.add_argument("--as-of", type=iso_date)
+            add_json(parser)
+            parser.set_defaults(handler=handler)
+        add_csv(parser)
+
+    return register
+
+
+def emit_table(ctx: CliContext, args: argparse.Namespace, table: ReportTable) -> None:
+    """Only build the selected output, retaining JSON priority over CSV."""
+    if ctx.json_mode:
+        ctx.emit(table.payload(), "")
+    else:
+        ctx.emit(None, table.csv() if args.csv else table.text())
+
+
+_Report = TypeVar("_Report", covariant=True)
+
+
+class WindowReader(Protocol[_Report]):
+    """A report that needs only the database and two dates."""
+
+    def __call__(self, database: Database, /, *, start: date, end: date) -> _Report: ...
+
+
+def window_table(
+    name: str,
+    help_text: str,
+    read: WindowReader[_Report],
+    render: Callable[[_Report], ReportTable],
+) -> Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None]:
+    """Connect a window query to its table for reports with no extra options or status rules."""
+
+    def handle(ctx: CliContext, args: argparse.Namespace) -> int:
+        result = read(ctx.database, start=args.start, end=args.end)
+        emit_table(ctx, args, render(result))
+        return 0
+
+    return report(name, help_text, handle, dates="window")

@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_no_note as view_render
 from rotessa.domain import visit_no_note as note_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit no note report."""
-    parser = common.add_window(
-        actions,
-        "visit-no-note",
-        "which carers finished visits without writing down what happened",
-        handle_visit_no_note,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_no_note(ctx: CliContext, args: argparse.Namespace) -> int:
     report = note_rules.visit_no_note(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -38,3 +27,11 @@ def handle_visit_no_note(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.visit_no_note_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-no-note",
+    "which carers finished visits without writing down what happened",
+    handle_visit_no_note,
+    dates="window",
+)

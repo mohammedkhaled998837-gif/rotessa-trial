@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import absences as absence_store
 from rotessa.store.database import Database
 
@@ -47,20 +47,8 @@ class AbsenceTrend:
 
 def absence_trend(database: Database, *, start: date, end: date) -> AbsenceTrend:
     """The absence in the window, month by month, with the quiet months kept."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
-    keys: list[date] = []
-    first = start.replace(day=1)
-    while first <= end:
-        keys.append(first)
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
+    check_window(start, end)
+    keys = month_starts(start, end)
     spells = dict.fromkeys(keys, 0)
     days = dict.fromkeys(keys, 0)
     carers: dict[date, set[str]] = {key: set() for key in keys}

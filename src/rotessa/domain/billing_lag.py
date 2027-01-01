@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import median
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing, billing_reports
 from rotessa.store.database import Database
 
@@ -60,11 +60,7 @@ class BillingLag:
 
 def billing_lag(database: Database, *, start: date, end: date) -> BillingLag:
     """How long each contract's period waited to be billed, the slowest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     billed = dict(billing.billed_by_funder(database, start=start, end=end, by_care=True))
     waits: dict[str, list[int]] = {reference: [] for reference in billed}
     for funder, period_end, issued_on, _ in billing_reports.issued_by_funder(

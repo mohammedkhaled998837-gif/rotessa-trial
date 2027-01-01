@@ -225,6 +225,12 @@ def mark_paid(
     return count
 
 
+@dataclass(frozen=True, slots=True)
+class OpenPayroll:
+    overdue: list[UnpaidRun]
+    by_chase_date: dict[date, int]
+
+
 def unpaid_runs(
     database: Database, *, as_of: date, grace_days: int = UNPAID_GRACE_DAYS
 ) -> list[UnpaidRun]:
@@ -234,10 +240,20 @@ def unpaid_runs(
     any working agency; reporting every line the morning after would train the
     reader to ignore the page.
     """
+    return open_payroll(database, as_of=as_of, grace_days=grace_days).overdue
+
+
+def open_payroll(
+    database: Database, *, as_of: date, grace_days: int = UNPAID_GRACE_DAYS
+) -> OpenPayroll:
+    """Keep recent pay separate from the lines already due for chasing."""
+    recent: dict[date, int] = {}
     cutoff = as_of - timedelta(days=grace_days)
     rows: list[UnpaidRun] = []
     for line in pay_line_store.unpaid_pay_lines(database, as_of=as_of):
         if line.period_end > cutoff:
+            chase_on = line.period_end + timedelta(days=grace_days)
+            recent[chase_on] = recent.get(chase_on, 0) + line.amount_cents
             continue
         carer = carer_store.get(database, line.carer_id)
         rows.append(
@@ -250,7 +266,7 @@ def unpaid_runs(
                 days_since_period_end=(as_of - line.period_end).days,
             )
         )
-    return rows
+    return OpenPayroll(rows, recent)
 
 
 def run_pay(

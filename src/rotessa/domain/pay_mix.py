@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.specs.enums import EmploymentType
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
@@ -68,22 +68,12 @@ class PayMix:
 
 def pay_mix(database: Database, *, start: date, end: date) -> PayMix:
     """The window's pay, month by month, split by the carer's employment type."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     months: dict[date, list[int]] = {}
     for day in (start, end):
         months.setdefault(day.replace(day=1), [0, 0, 0, 0])
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         months.setdefault(first, [0, 0, 0, 0])
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         month = months.get(line.day_on.replace(day=1))
         if month is None:

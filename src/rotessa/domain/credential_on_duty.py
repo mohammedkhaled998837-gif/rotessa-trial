@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import CredentialKind
 from rotessa.store import carers as carer_store
 from rotessa.store import credentials as credential_store
@@ -54,11 +54,7 @@ def credential_on_duty(
     database: Database, *, start: date, end: date, lookback_days: int = 1825
 ) -> CredentialOnDuty:
     """Which visits were booked to a carer with a lapsed document on the day."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
     documents: Sequence[CarerCredential] = credential_store.expiring_between(
         database, start=start - timedelta(days=lookback_days), end=end

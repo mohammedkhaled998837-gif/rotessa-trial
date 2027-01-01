@@ -10,16 +10,6 @@ from rotessa.cli.render import peep_no_exits as view_render
 from rotessa.domain import peep_no_exits as exits_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the peep no exits report."""
-    parser = actions.add_parser(
-        "peep-no-exits", help="which refuge plans do not say how to get out"
-    )
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_peep_no_exits)
-
-
 def handle_peep_no_exits(ctx: CliContext, args: argparse.Namespace) -> int:
     report = exits_rules.peep_no_exits(ctx.database)
     ctx.emit(
@@ -38,3 +28,10 @@ def handle_peep_no_exits(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.peep_no_exits_text(report),
     )
     return 0
+
+
+register = common.report(
+    "peep-no-exits",
+    "which refuge plans do not say how to get out",
+    handle_peep_no_exits,
+)

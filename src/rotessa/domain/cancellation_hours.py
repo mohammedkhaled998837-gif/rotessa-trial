@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 from rotessa.store.records import Visit
@@ -53,37 +53,16 @@ class CancellationHours:
         return sum(month.minutes for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def cancellation_hours(database: Database, *, start: date, end: date) -> CancellationHours:
     """How many hours each month lost to a cancelled visit."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     cancelled: Sequence[Visit] = visit_store.cancelled_between(database, start=start, end=end)
     all_visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
 
     months: list[CancellationMonth] = []
-    for month in _span(start, end):
-        dropped = [visit for visit in cancelled if _month_start(visit.visit_date) == month]
-        due = [visit for visit in all_visits if _month_start(visit.visit_date) == month]
+    for month in month_starts(start, end):
+        dropped = [visit for visit in cancelled if month_start(visit.visit_date) == month]
+        due = [visit for visit in all_visits if month_start(visit.visit_date) == month]
         months.append(
             CancellationMonth(
                 month_start=month,

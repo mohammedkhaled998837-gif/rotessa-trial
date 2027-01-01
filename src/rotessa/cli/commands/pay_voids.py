@@ -10,17 +10,6 @@ from rotessa.cli.render import pay_voids as view_render
 from rotessa.domain import pay_voids as void_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay voids report."""
-    parser = common.add_window(
-        actions,
-        "pay-voids",
-        "what was taken back off pay runs each month, and why",
-        handle_pay_voids,
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_voids(ctx: CliContext, args: argparse.Namespace) -> int:
     report = void_rules.pay_voids(
         ctx.database, start=args.start, end=args.end, zone=ctx.clock.zone()
@@ -39,3 +28,11 @@ def handle_pay_voids(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.pay_voids_csv(report) if args.csv else view_render.pay_voids_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-voids",
+    "what was taken back off pay runs each month, and why",
+    handle_pay_voids,
+    dates="window",
+)

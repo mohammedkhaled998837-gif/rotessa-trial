@@ -2,38 +2,33 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.funder_hours_trend import FunderHoursTrend
 
 
-def funder_hours_trend_text(report: FunderHoursTrend) -> str:
+def funder_hours_trend_table(report: FunderHoursTrend) -> ReportTable:
     """Each contract's months, the contract's own months read together."""
-    body = listing(
-        report.rows,
-        "No care was delivered in the window.",
-        ["Contract", "Month", "Hours"],
-        lambda row: [
-            row.funder_reference,
-            row.month_start.isoformat()[:7],
-            signed_hours(row.delivered_minutes),
+    return ReportTable(
+        fields=["funder_reference", "month", "delivered_minutes"],
+        rows=[
+            (
+                row.funder_reference,
+                row.month_start.isoformat()[:7],
+                row.delivered_minutes,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {signed_hours(report.delivered_minutes)} delivered"
-        f" across {report.funders} contracts"
-    )
-
-
-def funder_hours_trend_csv(report: FunderHoursTrend) -> str:
-    """The same rows as a file, one contract and month each."""
-    return csv_text(
-        ["funder_reference", "month", "delivered_minutes"],
-        [
+        headings=["Contract", "Month", "Hours"],
+        empty="No care was delivered in the window.",
+        total=(
+            f"{signed_hours(report.delivered_minutes)} delivered across {report.funders} contracts"
+        ),
+        display_rows=[
             [
                 row.funder_reference,
                 row.month_start.isoformat()[:7],
-                str(row.delivered_minutes),
+                signed_hours(row.delivered_minutes),
             ]
             for row in report.rows
         ],

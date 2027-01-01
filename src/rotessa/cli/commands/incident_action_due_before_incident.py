@@ -10,17 +10,6 @@ from rotessa.cli.render import incident_action_due_before_incident as view_rende
 from rotessa.domain import incident_action_due_before_incident as action_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the incident action due before incident report."""
-    parser = common.add_window(
-        actions,
-        "incident-action-due-before-incident",
-        "which incident actions fall due before the incident happened",
-        handle_incident_action_due_before_incident,
-    )
-    common.add_csv(parser)
-
-
 def handle_incident_action_due_before_incident(ctx: CliContext, args: argparse.Namespace) -> int:
     report = action_rules.incident_action_due_before_incident(
         ctx.database, start=args.start, end=args.end
@@ -43,3 +32,11 @@ def handle_incident_action_due_before_incident(ctx: CliContext, args: argparse.N
         else view_render.incident_action_due_before_incident_text(report),
     )
     return 0
+
+
+register = common.report(
+    "incident-action-due-before-incident",
+    "which incident actions fall due before the incident happened",
+    handle_incident_action_due_before_incident,
+    dates="window",
+)

@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import medication as medication_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -67,11 +67,7 @@ def _days(start: date, end: date) -> list[date]:
 
 def medication_missing(database: Database, *, start: date, end: date) -> MedicationMissing:
     """Which clients had doses due in the window with nothing recorded."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     medications: Sequence[Medication] = medication_store.in_force_between(
         database, start=start, end=end
     )

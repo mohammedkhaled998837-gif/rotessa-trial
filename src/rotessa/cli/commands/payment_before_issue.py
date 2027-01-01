@@ -10,17 +10,6 @@ from rotessa.cli.render import payment_before_issue as view_render
 from rotessa.domain import payment_before_issue as issue_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the payment before issue report."""
-    parser = common.add_window(
-        actions,
-        "payment-before-issue",
-        "which payments arrived before the invoice they are against was issued",
-        handle_payment_before_issue,
-    )
-    common.add_csv(parser)
-
-
 def handle_payment_before_issue(ctx: CliContext, args: argparse.Namespace) -> int:
     report = issue_rules.payment_before_issue(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_payment_before_issue(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.payment_before_issue_text(report),
     )
     return 0
+
+
+register = common.report(
+    "payment-before-issue",
+    "which payments arrived before the invoice they are against was issued",
+    handle_payment_before_issue,
+    dates="window",
+)

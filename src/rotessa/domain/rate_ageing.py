@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.timeframe import check_window
 from rotessa.errors import InputError
 from rotessa.money import round_half_away
 from rotessa.store import care as care_store
@@ -75,11 +76,7 @@ class RateAgeing:
 
 def rate_ageing(database: Database, *, start: date, end: date, side: str = "funder") -> RateAgeing:
     """How long each rate has stood, on the side the caller asked for."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     if side == "carer":
         return carer_rate_ageing(database, start=start, end=end)
     if side != "funder":

@@ -2,38 +2,40 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervision_after_carer_left import SupervisionAfterCarerLeftReport
 
 
-def supervision_after_carer_left_text(report: SupervisionAfterCarerLeftReport) -> str:
+def supervision_after_carer_left_table(report: SupervisionAfterCarerLeftReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every supervision belongs to a carer who is still on the books.",
-        ["Carer", "Status", "Held", "Kind", "Supervisor"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_status,
-            row.held_on.isoformat(),
-            row.kind,
-            row.supervisor,
+    return ReportTable(
+        fields=[
+            "supervision_id",
+            "carer_reference",
+            "carer_status",
+            "held_on",
+            "kind",
+            "supervisor",
         ],
-    )
-    return (
-        f"{body}\n  {report.sessions} of {report.held} supervisions belong to {report.carers} "
-        "carers who have left"
-    )
-
-
-def supervision_after_carer_left_csv(report: SupervisionAfterCarerLeftReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["supervision_id", "carer_reference", "carer_status", "held_on", "kind", "supervisor"],
-        [
-            [
+        rows=[
+            (
                 row.supervision_id,
+                row.carer_reference,
+                row.carer_status,
+                row.held_on.isoformat(),
+                row.kind,
+                row.supervisor,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Status", "Held", "Kind", "Supervisor"],
+        empty="Every supervision belongs to a carer who is still on the books.",
+        total=(
+            f"{report.sessions} of {report.held} supervisions belong to {report.carers} "
+            "carers who have left"
+        ),
+        display_rows=[
+            [
                 row.carer_reference,
                 row.carer_status,
                 row.held_on.isoformat(),

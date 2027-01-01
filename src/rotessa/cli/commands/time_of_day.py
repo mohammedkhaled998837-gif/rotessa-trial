@@ -10,14 +10,6 @@ from rotessa.cli.render import time_of_day as view_render
 from rotessa.domain import time_of_day as day_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the time of day report."""
-    parser = common.add_window(
-        actions, "time-of-day", "the shape of the day in visits", handle_time_of_day
-    )
-    common.add_csv(parser)
-
-
 def handle_time_of_day(ctx: CliContext, args: argparse.Namespace) -> int:
     shape = day_rules.time_of_day(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_time_of_day(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.time_of_day_text(shape),
     )
     return 0
+
+
+register = common.report(
+    "time-of-day",
+    "the shape of the day in visits",
+    handle_time_of_day,
+    dates="window",
+)

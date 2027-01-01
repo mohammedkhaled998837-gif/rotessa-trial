@@ -10,14 +10,6 @@ from rotessa.cli.render import incident_response as view_render
 from rotessa.domain import incident_response as response_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the incident response report."""
-    parser = common.add_window(
-        actions, "incident-response", "how long incidents stay open", handle_incident_response
-    )
-    common.add_csv(parser)
-
-
 def handle_incident_response(ctx: CliContext, args: argparse.Namespace) -> int:
     trend = response_rules.incident_response(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_incident_response(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.incident_response_text(trend),
     )
     return 0
+
+
+register = common.report(
+    "incident-response",
+    "how long incidents stay open",
+    handle_incident_response,
+    dates="window",
+)

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import parties as party_store
 from rotessa.store import visits as visit_store
@@ -46,11 +46,7 @@ class FunderHoursTrend:
 
 def funder_hours_trend(database: Database, *, start: date, end: date) -> FunderHoursTrend:
     """How much care each contract's clients had in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     funders: dict[str, str] = {}
     counted: dict[tuple[str, date], int] = {}
     for visit in visit_store.between(

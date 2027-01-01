@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
 
@@ -41,11 +41,7 @@ class ComplaintNoClient:
 
 def complaint_no_client(database: Database, *, start: date, end: date) -> ComplaintNoClient:
     """Which complaints received in the window carry no client."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         ComplaintWithoutClient(
             reference=complaint.reference,

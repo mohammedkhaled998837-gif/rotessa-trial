@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
@@ -54,11 +54,7 @@ class NewBusiness:
 
 def new_business(database: Database, *, start: date, end: date) -> NewBusiness:
     """The clients whose care first started in the window, and what their week is worth."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     first_started = {
         client: span[0]
         for client, span in (

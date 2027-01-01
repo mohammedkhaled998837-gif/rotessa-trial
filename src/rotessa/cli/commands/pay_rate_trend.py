@@ -10,14 +10,6 @@ from rotessa.cli.render import pay_rate_trend as view_render
 from rotessa.domain import pay_rate_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay rate trend report."""
-    parser = common.add_window(
-        actions, "pay-rate-trend", "what an hour of paid care cost, month by month", handle_pay_rate
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_rate(ctx: CliContext, args: argparse.Namespace) -> int:
     trend = trend_rules.pay_rate_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_pay_rate(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.pay_rate_trend_text(trend),
     )
     return 0
+
+
+register = common.report(
+    "pay-rate-trend",
+    "what an hour of paid care cost, month by month",
+    handle_pay_rate,
+    dates="window",
+)

@@ -11,8 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.domain.timeframe import week_bounds
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, week_bounds
 from rotessa.specs.enums import ClientStatus
 from rotessa.store import parties as party_store
 from rotessa.store import plans as plan_store
@@ -47,11 +46,7 @@ def _weeks_in(start: date, end: date) -> int:
 
 def visit_frequency(database: Database, *, start: date, end: date) -> list[ClientFrequency]:
     """Every active client with a plan, the one served least often first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     weeks = _weeks_in(start, end)
     delivered: dict[str, int] = {}
     for visit in visit_store.between(database, start=start, end=end):

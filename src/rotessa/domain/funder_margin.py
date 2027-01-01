@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import care as care_store
 from rotessa.store import net_billing
 from rotessa.store import parties as party_store
@@ -67,11 +67,7 @@ class FunderMarginReport:
 
 def funder_margin(database: Database, *, start: date, end: date) -> FunderMarginReport:
     """Billing against the pay of the care, one funder at a time, the best margin first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     billed = net_billing.net_by_funder(database, start=start, end=end, by_care=True)
     pay: dict[str, int] = {}
     minutes: dict[str, int] = {}

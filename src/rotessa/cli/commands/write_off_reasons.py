@@ -10,17 +10,6 @@ from rotessa.cli.render import write_off_reasons as view_render
 from rotessa.domain import write_off_reasons as reason_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the write-off reasons report."""
-    parser = common.add_window(
-        actions,
-        "write-off-reasons",
-        "what the agency gave up on collecting, by the reason written down, month by month",
-        handle_write_off_reasons,
-    )
-    common.add_csv(parser)
-
-
 def handle_write_off_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
     report = reason_rules.write_off_reasons(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_write_off_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.write_off_reasons_text(report),
     )
     return 0
+
+
+register = common.report(
+    "write-off-reasons",
+    "what the agency gave up on collecting, by the reason written down, month by month",
+    handle_write_off_reasons,
+    dates="window",
+)

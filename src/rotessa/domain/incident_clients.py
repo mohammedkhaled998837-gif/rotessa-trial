@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import IncidentSeverity
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
@@ -57,11 +57,7 @@ class IncidentClientReport:
 
 def incident_clients(database: Database, *, start: date, end: date) -> IncidentClientReport:
     """The incidents in the window, one client at a time, the most first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[int]] = {}
     last: dict[str, date] = {}
     for incident in incident_store.between(database, start=start, end=end):

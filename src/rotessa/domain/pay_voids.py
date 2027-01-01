@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 
 from rotessa.clock import UTC
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -49,35 +49,14 @@ class PayVoids:
         return sum(month.lines for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def pay_voids(database: Database, *, start: date, end: date, zone: tzinfo = UTC) -> PayVoids:
     """What was withdrawn from pay runs in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = pay_line_store.voided_between(database, start=start, end=end, zone=zone)
 
     months: list[VoidMonth] = []
-    for month in _span(start, end):
-        in_month = [row for row in rows if _month_start(row[0]) == month]
+    for month in month_starts(start, end):
+        in_month = [row for row in rows if month_start(row[0]) == month]
         counts: dict[str, int] = {}
         for row in in_month:
             key = row[4] or "no reason given"

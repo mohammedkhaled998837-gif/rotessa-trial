@@ -10,17 +10,6 @@ from rotessa.cli.render import absence_interview_lag as view_render
 from rotessa.domain import absence_interview_lag as lag_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the absence interview lag report."""
-    parser = common.add_window(
-        actions,
-        "absence-interview-lag",
-        "how long after a carer comes back the interview happens",
-        handle_absence_interview_lag,
-    )
-    common.add_csv(parser)
-
-
 def handle_absence_interview_lag(ctx: CliContext, args: argparse.Namespace) -> int:
     report = lag_rules.absence_interview_lag(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -42,3 +31,11 @@ def handle_absence_interview_lag(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.absence_interview_lag_text(report),
     )
     return 0
+
+
+register = common.report(
+    "absence-interview-lag",
+    "how long after a carer comes back the interview happens",
+    handle_absence_interview_lag,
+    dates="window",
+)

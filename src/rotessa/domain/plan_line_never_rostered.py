@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from rotessa.domain.carers import WEEKDAY_NAMES
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as client_store
 from rotessa.store import plans as plan_store
 from rotessa.store.database import Database
@@ -61,11 +61,7 @@ def plan_line_never_rostered(
     database: Database, *, start: date, end: date
 ) -> PlanLineNeverRosteredReport:
     """Which agreed plan lines put nothing on the rota in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[PlanLineNeverRostered] = []
     for row in plan_store.lines_with_no_visits(database, start=start, end=end):
         weekday = int(str(row["weekday"]))

@@ -10,14 +10,6 @@ from rotessa.cli.render import dispute_lag as view_render
 from rotessa.domain import dispute_lag as lag_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the dispute lag report."""
-    parser = common.add_window(
-        actions, "dispute-lag", "how long a funder's query takes to settle", handle_dispute_lag
-    )
-    common.add_csv(parser)
-
-
 def handle_dispute_lag(ctx: CliContext, args: argparse.Namespace) -> int:
     report = lag_rules.dispute_lag(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_dispute_lag(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.dispute_lag_csv(report) if args.csv else view_render.dispute_lag_text(report),
     )
     return 0
+
+
+register = common.report(
+    "dispute-lag",
+    "how long a funder's query takes to settle",
+    handle_dispute_lag,
+    dates="window",
+)

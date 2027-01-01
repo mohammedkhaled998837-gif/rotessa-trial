@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start
 from rotessa.store import write_offs as write_off_store
 from rotessa.store.database import Database
 from rotessa.store.records import WriteOff
@@ -53,27 +53,19 @@ class WriteOffReasons:
         return len({row.reason for row in self.rows})
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
 def write_off_reasons(database: Database, *, start: date, end: date) -> WriteOffReasons:
     """What was given up in each month, grouped by the reason written down."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[WriteOff] = write_off_store.between(database, start=start, end=end)
 
     totals: dict[date, int] = {}
     for record in records:
-        month = _month_start(record.written_off_on)
+        month = month_start(record.written_off_on)
         totals[month] = totals.get(month, 0) + record.amount_cents
 
     grouped: dict[tuple[date, str], list[WriteOff]] = {}
     for record in records:
-        grouped.setdefault((_month_start(record.written_off_on), record.reason), []).append(record)
+        grouped.setdefault((month_start(record.written_off_on), record.reason), []).append(record)
 
     rows = [
         WriteOffReason(

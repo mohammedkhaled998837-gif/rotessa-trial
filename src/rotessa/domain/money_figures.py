@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import collection_reports, money_reports
-from rotessa.domain.money_views import _check_window, _month_start, cash_by_month
+from rotessa.domain.money_views import cash_by_month
+from rotessa.domain.timeframe import check_window, month_start
 from rotessa.store import billing as billing_store
 from rotessa.store import billing_reports, net_billing
 from rotessa.store import pay_lines as pay_line_store
@@ -39,7 +40,7 @@ class CollectionRate:
 
 def collection_rate(database: Database, *, start: date, end: date) -> list[CollectionRate]:
     """Net cash and signed billing during the same window, by funder."""
-    _check_window(start, end)
+    check_window(start, end)
     return [
         CollectionRate(
             funder_reference=str(row["funder"]),
@@ -71,7 +72,7 @@ def cash_gap(database: Database, *, start: date, end: date) -> list[CashGap]:
     The subtraction is the working-capital question: a month that billed more than it
     collected is a month the agency funded, and a run of them is a business problem.
     """
-    _check_window(start, end)
+    check_window(start, end)
     months = cash_by_month(database, start=start, end=end)
     return [
         CashGap(
@@ -89,7 +90,7 @@ def collection_rate_by_month(database: Database, *, start: date, end: date) -> l
     The per-funder figure says who pays; this says whether the agency is getting better
     at collecting, which is the trend a finance meeting watches.
     """
-    _check_window(start, end)
+    check_window(start, end)
     return [
         CollectionRate(
             funder_reference=str(row["month"]),
@@ -123,7 +124,7 @@ class MarginMonth:
 
 def margin_by_month(database: Database, *, start: date, end: date) -> list[MarginMonth]:
     """Billing without tax against pay by month of care, with corrections on their own dates."""
-    _check_window(start, end)
+    check_window(start, end)
     revenue: dict[date, int] = {}
     for key, _, amount in net_billing.net_by_funder_month(
         database, start=start, end=end, by_care=True
@@ -132,7 +133,7 @@ def margin_by_month(database: Database, *, start: date, end: date) -> list[Margi
         revenue[month] = revenue.get(month, 0) + amount
     cost: dict[date, int] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
-        month = _month_start(line.day_on)
+        month = month_start(line.day_on)
         cost[month] = cost.get(month, 0) + line.amount_cents
     months = sorted(set(revenue) | set(cost))
     return [
@@ -176,7 +177,7 @@ def bad_debt(database: Database, *, start: date, end: date, as_of: date) -> BadD
     old debt is a chase - but they share one denominator, which is the billing of the
     period, so the exposure reads as a share rather than as a number nobody can size.
     """
-    _check_window(start, end)
+    check_window(start, end)
     billed = billing_reports.billed_between(database, start=start, end=end)
     written_off = sum(
         row.amount_cents for row in collection_reports.write_offs(database, start=start, end=end)
@@ -218,7 +219,7 @@ def exposure_by_funder(
     the exposure, which is the conversation that changes something. The three kinds stay
     separate here too, because they are chased in three different ways.
     """
-    _check_window(start, end)
+    check_window(start, end)
     totals: dict[str, list[int]] = {}
     for written in collection_reports.write_offs(database, start=start, end=end):
         entry = totals.setdefault(written.funder_reference, [0, 0, 0])

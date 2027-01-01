@@ -10,17 +10,6 @@ from rotessa.cli.render import rate_drift as view_render
 from rotessa.domain import rate_drift as drift_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the billed rate drift report."""
-    parser = common.add_window(
-        actions,
-        "rate-drift",
-        "the clients whose billed hour is not the hour their contract pays",
-        handle_rate_drift,
-    )
-    common.add_csv(parser)
-
-
 def handle_rate_drift(ctx: CliContext, args: argparse.Namespace) -> int:
     report = drift_rules.rate_drift(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_rate_drift(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.rate_drift_csv(report) if args.csv else view_render.rate_drift_text(report),
     )
     return 0
+
+
+register = common.report(
+    "rate-drift",
+    "the clients whose billed hour is not the hour their contract pays",
+    handle_rate_drift,
+    dates="window",
+)

@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import refunds as refund_store
 from rotessa.store.database import Database
@@ -49,11 +49,7 @@ def refund_after_write_off(
     database: Database, *, start: date, end: date
 ) -> RefundAfterWriteOffReport:
     """Which refunds in the window were sent on a written-off invoice."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         RefundAfterWriteOff(
             refund_id=str(row["refund_id"]),

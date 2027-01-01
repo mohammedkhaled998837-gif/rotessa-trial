@@ -2,40 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.funder_collection import FunderCollectionReport
 
 
-def funder_collection_text(report: FunderCollectionReport) -> str:
+def funder_collection_table(report: FunderCollectionReport) -> ReportTable:
     """Each funder's billing, the money back and the share it came to."""
-    body = listing(
-        report.funders,
-        "No billing or receipts in the window.",
-        ["Funder", "Issued", "Collected", "Share"],
-        lambda row: [
-            row.funder_reference,
-            money(row.issued_cents),
-            money(row.collected_cents),
-            f"{row.share_bp / 100:.1f}%",
+    return ReportTable(
+        fields=["funder", "issued_cents", "collected_cents", "share_bp"],
+        rows=[
+            (
+                row.funder_reference,
+                row.issued_cents,
+                row.collected_cents,
+                row.share_bp,
+            )
+            for row in report.funders
         ],
-    )
-    return (
-        f"{body}\n  {money(report.collected_cents)} collected against "
-        f"{money(report.issued_cents)} issued"
-    )
-
-
-def funder_collection_csv(report: FunderCollectionReport) -> str:
-    """The same rows as a file, one funder each."""
-    return csv_text(
-        ["funder", "issued_cents", "collected_cents", "share_bp"],
-        [
+        headings=["Funder", "Issued", "Collected", "Share"],
+        empty="No billing or receipts in the window.",
+        total=(
+            f"{money(report.collected_cents)} collected against {money(report.issued_cents)} issued"
+        ),
+        display_rows=[
             [
                 row.funder_reference,
-                str(row.issued_cents),
-                str(row.collected_cents),
-                str(row.share_bp),
+                money(row.issued_cents),
+                money(row.collected_cents),
+                f"{row.share_bp / 100:.1f}%",
             ]
             for row in report.funders
         ],

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.client_margin import client_margin
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store.database import Database
 
 
@@ -57,11 +57,7 @@ class ClientHourMargin:
 
 def client_hour_margin(database: Database, *, start: date, end: date) -> ClientHourMargin:
     """Each client's billing and pay read against the care delivered to them."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     margins = client_margin(database, start=start, end=end)
     rows = [
         ClientHour(

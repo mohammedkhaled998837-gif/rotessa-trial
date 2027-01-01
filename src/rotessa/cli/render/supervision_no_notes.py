@@ -2,43 +2,28 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervision_no_notes import SupervisionNoNotes
 
 
-def supervision_no_notes_text(report: SupervisionNoNotes) -> str:
+def supervision_no_notes_table(report: SupervisionNoNotes) -> ReportTable:
     """The oldest first."""
-    body = listing(
-        report.rows,
-        "Every supervision has notes.",
-        ["Carer", "Name", "Kind", "Held", "Supervisor"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            row.kind,
-            row.held_on.isoformat(),
-            row.supervisor,
-        ],
-    )
-    return (
-        f"{body}\n  {report.supervisions} supervisions on {report.carers} carers were "
-        f"recorded with no notes"
-    )
-
-
-def supervision_no_notes_csv(report: SupervisionNoNotes) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "carer_name", "kind", "held_on", "supervisor"],
-        [
-            [
+    return ReportTable(
+        fields=["carer_reference", "carer_name", "kind", "held_on", "supervisor"],
+        rows=[
+            (
                 row.carer_reference,
                 row.carer_name,
                 row.kind,
                 row.held_on.isoformat(),
                 row.supervisor,
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Carer", "Name", "Kind", "Held", "Supervisor"],
+        empty="Every supervision has notes.",
+        total=(
+            f"{report.supervisions} supervisions on {report.carers} carers were "
+            f"recorded with no notes"
+        ),
     )

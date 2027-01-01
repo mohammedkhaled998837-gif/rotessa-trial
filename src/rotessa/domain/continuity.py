@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.errors import InputError
+from rotessa.store import parties as party_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 from rotessa.store.records import Visit
@@ -46,13 +47,7 @@ def usual_carer(database: Database, *, client_id: str, before: date) -> str | No
     "Most recent" is strictly before the visit being placed, so a carer cannot
     become the usual carer by having been given the visit currently in hand.
     """
-    row = database.query_one(
-        "SELECT carer_id FROM visits WHERE client_id = ? AND state = 'completed' "
-        "AND carer_id IS NOT NULL AND visit_date < ? "
-        "ORDER BY visit_date DESC, window_start_minute DESC LIMIT 1",
-        (client_id, before.isoformat()),
-    )
-    return None if row is None else str(row["carer_id"])
+    return visit_store.last_completed_carer(database, client_id=client_id, before=before)
 
 
 def travel_gap(database: Database) -> int:
@@ -105,7 +100,7 @@ def continuity_report(database: Database, *, start: date, end: date) -> list[Con
             expected = usual_carer(database, client_id=client_id, before=visit.visit_date)
             if expected is not None and expected == visit.carer_id:
                 kept += 1
-        reference = str(database.scalar("SELECT reference FROM clients WHERE id = ?", (client_id,)))
+        reference = party_store.get_client(database, client_id).reference
         rows.append(
             ContinuityRow(
                 client_reference=reference,

@@ -10,17 +10,6 @@ from rotessa.cli.render import reminder_pace as view_render
 from rotessa.domain import reminder_pace as pace_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the reminder pace report."""
-    parser = common.add_window(
-        actions,
-        "reminder-pace",
-        "how many reminders each month sent, about how many invoices and by which route",
-        handle_reminder_pace,
-    )
-    common.add_csv(parser)
-
-
 def handle_reminder_pace(ctx: CliContext, args: argparse.Namespace) -> int:
     report = pace_rules.reminder_pace(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_reminder_pace(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.reminder_pace_text(report),
     )
     return 0
+
+
+register = common.report(
+    "reminder-pace",
+    "how many reminders each month sent, about how many invoices and by which route",
+    handle_reminder_pace,
+    dates="window",
+)

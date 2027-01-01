@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, days_inside, last_of_month, month_starts
 from rotessa.specs.enums import AbsenceKind
 from rotessa.store import absences as absence_store
 from rotessa.store.database import Database
@@ -53,43 +53,17 @@ class AbsenceKindDays:
         return sum(month.days for month in self.months)
 
 
-def _next_month(month: date) -> date:
-    return date(month.year + 1, 1, 1) if month.month == 12 else date(month.year, month.month + 1, 1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = start.replace(day=1)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = _next_month(cursor)
-    return tuple(months)
-
-
-def _days_inside(absence: Absence, *, month_start: date, month_end: date) -> int:
-    """The absence's days that fall inside the month, counted inclusively."""
-    first = max(absence.starts_on, month_start)
-    last = month_end if absence.ends_on is None else min(absence.ends_on, month_end)
-    if last < first:
-        return 0
-    return (last - first).days + 1
-
-
 def absence_kind_days(database: Database, *, start: date, end: date) -> AbsenceKindDays:
     """How many days each kind of absence took in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[Absence] = absence_store.between(database, start=start, end=end)
 
     months: list[AbsenceKindMonth] = []
-    for month in _span(start, end):
-        last_day = _next_month(month) - (date(2000, 1, 2) - date(2000, 1, 1))
+    for month in month_starts(start, end):
+        last_day = last_of_month(month)
         taken: dict[AbsenceKind, int] = {}
         for absence in records:
-            days = _days_inside(absence, month_start=month, month_end=last_day)
+            days = days_inside(absence.starts_on, absence.ends_on, start=month, end=last_day)
             if days:
                 taken[absence.kind] = taken.get(absence.kind, 0) + days
         months.append(

@@ -10,17 +10,6 @@ from rotessa.cli.render import credit_before_issue as view_render
 from rotessa.domain import credit_before_issue as credit_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the credit before issue report."""
-    parser = common.add_window(
-        actions,
-        "credit-before-issue",
-        "which credits were issued before their invoice was",
-        handle_credit_before_issue,
-    )
-    common.add_csv(parser)
-
-
 def handle_credit_before_issue(ctx: CliContext, args: argparse.Namespace) -> int:
     report = credit_rules.credit_before_issue(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_credit_before_issue(ctx: CliContext, args: argparse.Namespace) -> int
         else view_render.credit_before_issue_text(report),
     )
     return 0
+
+
+register = common.report(
+    "credit-before-issue",
+    "which credits were issued before their invoice was",
+    handle_credit_before_issue,
+    dates="window",
+)

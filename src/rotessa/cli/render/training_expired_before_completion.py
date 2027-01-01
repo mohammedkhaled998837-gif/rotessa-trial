@@ -2,46 +2,48 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.training_expired_before_completion import (
     TrainingExpiredBeforeCompletionReport,
 )
 
 
-def training_expired_before_completion_text(report: TrainingExpiredBeforeCompletionReport) -> str:
-    """By the day the course was completed."""
-    body = listing(
-        report.rows,
-        "Every course runs out on or after the day it was completed.",
-        ["Completed", "Expires", "Carer", "Course", "Days short"],
-        lambda row: [
-            row.completed_on.isoformat(),
-            row.expires_on.isoformat(),
-            row.carer_reference,
-            row.course,
-            str(row.days_short),
-        ],
-    )
-    return (
-        f"{body}\n  {report.courses} courses across {report.carers} carers had already run out on "
-        "the day they were completed"
-    )
-
-
-def training_expired_before_completion_csv(
+def training_expired_before_completion_table(
     report: TrainingExpiredBeforeCompletionReport,
-) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["training_id", "carer_reference", "course", "completed_on", "expires_on", "days_short"],
-        [
-            [
+) -> ReportTable:
+    """By the day the course was completed."""
+    return ReportTable(
+        fields=[
+            "training_id",
+            "carer_reference",
+            "course",
+            "completed_on",
+            "expires_on",
+            "days_short",
+        ],
+        rows=[
+            (
                 row.training_id,
                 row.carer_reference,
                 row.course,
                 row.completed_on.isoformat(),
                 row.expires_on.isoformat(),
+                row.days_short,
+            )
+            for row in report.rows
+        ],
+        headings=["Completed", "Expires", "Carer", "Course", "Days short"],
+        empty="Every course runs out on or after the day it was completed.",
+        total=(
+            f"{report.courses} courses across {report.carers} carers had already run out on "
+            "the day they were completed"
+        ),
+        display_rows=[
+            [
+                row.completed_on.isoformat(),
+                row.expires_on.isoformat(),
+                row.carer_reference,
+                row.course,
                 str(row.days_short),
             ]
             for row in report.rows

@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -53,11 +53,7 @@ class CarerTaskReport:
 
 def carer_tasks(database: Database, *, start: date, end: date) -> CarerTaskReport:
     """The tasks each carer delivered in the window, longest first within a carer."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[tuple[str, str], list[int]] = {}
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)

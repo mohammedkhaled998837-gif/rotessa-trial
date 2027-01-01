@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import billing_reports
 from rotessa.store import care as care_store
 from rotessa.store.database import Database
@@ -58,25 +58,15 @@ class BillingHours:
 
 def billing_hours(database: Database, *, start: date, end: date) -> BillingHours:
     """Delivered minutes against billed minutes, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     delivered: dict[date, int] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
         month = movement.day_on.replace(day=1)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     billed = billing_reports.billed_minutes_by_month(database, start=start, end=end)
     months: dict[date, list[int]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         months[first] = [delivered.get(first, 0), billed.get(first, 0)]
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     return BillingHours(
         months=tuple(
             HoursMonth(month_start=key, delivered_minutes=value[0], billed_minutes=value[1])

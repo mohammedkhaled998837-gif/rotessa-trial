@@ -10,17 +10,6 @@ from rotessa.cli.render import pay_variance as view_render
 from rotessa.domain import pay_variance as variance_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay variance report."""
-    parser = common.add_window(
-        actions,
-        "pay-variance",
-        "what a pay run paid for against the care behind it",
-        handle_pay_variance,
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_variance(ctx: CliContext, args: argparse.Namespace) -> int:
     report = variance_rules.pay_variance(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -42,3 +31,11 @@ def handle_pay_variance(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.pay_variance_csv(report) if args.csv else view_render.pay_variance_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-variance",
+    "what a pay run paid for against the care behind it",
+    handle_pay_variance,
+    dates="window",
+)

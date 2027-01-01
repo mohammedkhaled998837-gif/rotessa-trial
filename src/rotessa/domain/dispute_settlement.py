@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import disputes as dispute_store
 from rotessa.store.database import Database
 from rotessa.store.records import InvoiceDispute
@@ -53,41 +53,20 @@ class DisputeSettlement:
         return max((month.longest_wait for month in self.months), default=0)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def dispute_settlement(database: Database, *, start: date, end: date) -> DisputeSettlement:
     """How long each month's cleared queries had been held."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     cleared: Sequence[InvoiceDispute] = dispute_store.settled_between(
         database, start=start, end=end
     )
 
     months: list[SettlementMonth] = []
-    for month in _span(start, end):
+    for month in month_starts(start, end):
         in_month: list[InvoiceDispute] = []
         waits: list[int] = []
         for dispute in cleared:
             resolved = dispute.resolved_on
-            if resolved is not None and _month_start(resolved) == month:
+            if resolved is not None and month_start(resolved) == month:
                 in_month.append(dispute)
                 waits.append((resolved - dispute.opened_on).days)
         months.append(

@@ -2,25 +2,23 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervisor_load import SupervisorLoadReport
 
 
-def supervisor_load_text(report: SupervisorLoadReport) -> str:
+def supervisor_load_table(report: SupervisorLoadReport) -> ReportTable:
     """Each supervisor's conversations and the carers they covered."""
-    body = listing(
-        report.supervisors,
-        "No supervision conversation in the window.",
-        ["Supervisor", "Conversations", "Carers"],
-        lambda row: [row.supervisor, str(row.conversations), str(row.carers)],
-    )
-    return f"{body}\n  {report.conversations} conversations across the window"
-
-
-def supervisor_load_csv(report: SupervisorLoadReport) -> str:
-    """The same rows as a file, one supervisor each."""
-    return csv_text(
-        ["supervisor", "conversations", "carers"],
-        [[row.supervisor, str(row.conversations), str(row.carers)] for row in report.supervisors],
+    return ReportTable(
+        fields=["supervisor", "conversations", "carers"],
+        rows=[
+            (
+                row.supervisor,
+                row.conversations,
+                row.carers,
+            )
+            for row in report.supervisors
+        ],
+        headings=["Supervisor", "Conversations", "Carers"],
+        empty="No supervision conversation in the window.",
+        total=(f"{report.conversations} conversations across the window"),
     )

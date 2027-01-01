@@ -2,41 +2,37 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money, signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.pay_concentration import PayConcentration
 
 
-def pay_concentration_text(report: PayConcentration) -> str:
+def pay_concentration_table(report: PayConcentration) -> ReportTable:
     """Each carer's pay and its share of the window's wage bill."""
-    body = listing(
-        report.carers,
-        "No pay in the window.",
-        ["Carer", "Name", "Runs", "Hours", "Pay", "Share"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            str(row.lines),
-            signed_hours(row.minutes),
-            money(row.amount_cents),
-            f"{report.share_bp(row) / 100:.1f}%",
+    return ReportTable(
+        fields=["carer", "name", "runs", "minutes", "amount_cents", "share_bp"],
+        rows=[
+            (
+                row.carer_reference,
+                row.carer_name,
+                row.lines,
+                row.minutes,
+                row.amount_cents,
+                report.share_bp(row),
+            )
+            for row in report.carers
         ],
-    )
-    return f"{body}\n  {money(report.amount_cents)} of pay across {len(report.carers)} carers"
-
-
-def pay_concentration_csv(report: PayConcentration) -> str:
-    """The same rows as a file, one carer each."""
-    return csv_text(
-        ["carer", "name", "runs", "minutes", "amount_cents", "share_bp"],
-        [
+        headings=["Carer", "Name", "Runs", "Hours", "Pay", "Share"],
+        empty="No pay in the window.",
+        total=(f"{money(report.amount_cents)} of pay across {len(report.carers)} carers"),
+        display_rows=[
             [
                 row.carer_reference,
                 row.carer_name,
                 str(row.lines),
-                str(row.minutes),
-                str(row.amount_cents),
-                str(report.share_bp(row)),
+                signed_hours(row.minutes),
+                money(row.amount_cents),
+                f"{report.share_bp(row) / 100:.1f}%",
             ]
             for row in report.carers
         ],

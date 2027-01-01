@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
 from rotessa.store.records import Supervision
@@ -50,23 +50,6 @@ class SupervisionGap:
     longest_gap: int
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def _gaps(records: Sequence[Supervision]) -> list[tuple[date, int]]:
     """Each carer's gaps as the later date of the pair and the days between."""
     by_carer: dict[str, list[date]] = {}
@@ -82,19 +65,15 @@ def _gaps(records: Sequence[Supervision]) -> list[tuple[date, int]]:
 
 def supervision_gap(database: Database, *, start: date, end: date) -> SupervisionGap:
     """How long each carer went between supervisions in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     lookback = start - timedelta(days=366)
     records: Sequence[Supervision] = supervision_store.between(database, start=lookback, end=end)
     gaps = _gaps(records)
 
     months: list[SupervisionMonth] = []
-    for month in _span(start, end):
-        held = [record for record in records if _month_start(record.held_on) == month]
-        in_month = [days for later, days in gaps if _month_start(later) == month]
+    for month in month_starts(start, end):
+        held = [record for record in records if month_start(record.held_on) == month]
+        in_month = [days for later, days in gaps if month_start(later) == month]
         months.append(
             SupervisionMonth(
                 month_start=month,

@@ -2,35 +2,14 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervision_during_absence import SupervisionDuringAbsenceReport
 
 
-def supervision_during_absence_text(report: SupervisionDuringAbsenceReport) -> str:
+def supervision_during_absence_table(report: SupervisionDuringAbsenceReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "No supervision is recorded on a day the carer was away.",
-        ["Carer", "Held", "Kind", "Away", "Reason"],
-        lambda row: [
-            row.carer_reference,
-            row.held_on.isoformat(),
-            row.kind,
-            f"{row.absence_start.isoformat()} to {row.absence_end.isoformat()}",
-            row.absence_kind,
-        ],
-    )
-    return (
-        f"{body}\n  {report.sessions} supervisions across {report.carers} carers are recorded on "
-        "days the carer was away"
-    )
-
-
-def supervision_during_absence_csv(report: SupervisionDuringAbsenceReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "supervision_id",
             "carer_reference",
             "held_on",
@@ -39,14 +18,30 @@ def supervision_during_absence_csv(report: SupervisionDuringAbsenceReport) -> st
             "absence_end",
             "absence_kind",
         ],
-        [
-            [
+        rows=[
+            (
                 row.supervision_id,
                 row.carer_reference,
                 row.held_on.isoformat(),
                 row.kind,
                 row.absence_start.isoformat(),
                 row.absence_end.isoformat(),
+                row.absence_kind,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Held", "Kind", "Away", "Reason"],
+        empty="No supervision is recorded on a day the carer was away.",
+        total=(
+            f"{report.sessions} supervisions across {report.carers} carers are recorded on "
+            "days the carer was away"
+        ),
+        display_rows=[
+            [
+                row.carer_reference,
+                row.held_on.isoformat(),
+                row.kind,
+                f"{row.absence_start.isoformat()} to {row.absence_end.isoformat()}",
                 row.absence_kind,
             ]
             for row in report.rows

@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 
@@ -46,11 +46,7 @@ def weekday_demand(database: Database, *, start: date, end: date) -> list[Weekda
     A weekday with no visits is kept: a day the agency does not work is a fact about the
     contract, and dropping it would make a five-day service look like a seven-day one.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     totals: dict[int, dict[str, int]] = {}
     for weekday, state, count in visit_store.count_by_weekday(database, start=start, end=end):
         totals.setdefault(weekday, {})[state] = count

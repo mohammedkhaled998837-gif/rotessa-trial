@@ -10,14 +10,6 @@ from rotessa.cli.render import visit_value as view_render
 from rotessa.domain import visit_value as value_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit value report."""
-    parser = common.add_window(
-        actions, "visit-value", "what a visit is worth against what it costs", handle_visit_value
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_value(ctx: CliContext, args: argparse.Namespace) -> int:
     report = value_rules.visit_value(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_visit_value(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.visit_value_csv(report) if args.csv else view_render.visit_value_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-value",
+    "what a visit is worth against what it costs",
+    handle_visit_value,
+    dates="window",
+)

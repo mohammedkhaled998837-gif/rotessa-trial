@@ -10,14 +10,6 @@ from rotessa.cli.render import dispute_share as view_render
 from rotessa.domain import dispute_share as share_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the dispute share report."""
-    parser = common.add_window(
-        actions, "dispute-share", "how much of each funder's billing is in dispute", handle_dispute
-    )
-    common.add_csv(parser)
-
-
 def handle_dispute(ctx: CliContext, args: argparse.Namespace) -> int:
     report = share_rules.dispute_share(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_dispute(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.dispute_share_text(report),
     )
     return 0
+
+
+register = common.report(
+    "dispute-share",
+    "how much of each funder's billing is in dispute",
+    handle_dispute,
+    dates="window",
+)

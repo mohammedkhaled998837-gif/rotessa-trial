@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_note_before_visit as view_render
 from rotessa.domain import visit_note_before_visit as note_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit note before visit report."""
-    parser = common.add_window(
-        actions,
-        "visit-note-before-visit",
-        "which notes were written before the visit had started",
-        handle_visit_note_before_visit,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_note_before_visit(ctx: CliContext, args: argparse.Namespace) -> int:
     report = note_rules.visit_note_before_visit(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_visit_note_before_visit(ctx: CliContext, args: argparse.Namespace) ->
         else view_render.visit_note_before_visit_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-note-before-visit",
+    "which notes were written before the visit had started",
+    handle_visit_note_before_visit,
+    dates="window",
+)

@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.store import absences as absence_store
-from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
 
 
@@ -55,7 +54,7 @@ def absence_overlap(database: Database) -> AbsenceOverlap:
     """Which absences for one carer cover overlapping days."""
     rows = [
         OverlappingAbsence(
-            carer_reference=carer_store.get(database, str(row["carer"])).reference,
+            carer_reference=str(row["carer_reference"]),
             first_kind=str(row["first_kind"]),
             first_start=date.fromisoformat(str(row["first_start"])),
             first_end=_open_as(date.fromisoformat(str(row["first_end"]))),

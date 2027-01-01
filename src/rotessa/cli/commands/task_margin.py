@@ -10,14 +10,6 @@ from rotessa.cli.render import task_margin as view_render
 from rotessa.domain import task_margin as margin_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the task margin report."""
-    parser = common.add_window(
-        actions, "task-margin", "what each kind of care earns over its pay", handle_task_margin
-    )
-    common.add_csv(parser)
-
-
 def handle_task_margin(ctx: CliContext, args: argparse.Namespace) -> int:
     report = margin_rules.task_margins(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -35,3 +27,11 @@ def handle_task_margin(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.task_margin_csv(report) if args.csv else view_render.task_margin_text(report),
     )
     return 0
+
+
+register = common.report(
+    "task-margin",
+    "what each kind of care earns over its pay",
+    handle_task_margin,
+    dates="window",
+)

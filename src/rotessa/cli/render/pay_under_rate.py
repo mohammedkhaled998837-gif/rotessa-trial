@@ -2,36 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money, signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.pay_under_rate import PayUnderRate
 
 
-def pay_under_rate_text(report: PayUnderRate) -> str:
+def pay_under_rate_table(report: PayUnderRate) -> ReportTable:
     """Every short line, the largest gap first."""
-    body = listing(
-        report.rows,
-        "No pay line paid less than the carer's rate.",
-        ["Carer", "Period ends", "Hours", "Paid", "At the rate", "Short"],
-        lambda row: [
-            row.carer_reference,
-            row.period_end.isoformat(),
-            signed_hours(row.minutes),
-            money(row.paid_cents),
-            money(row.expected_cents),
-            money(row.short_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {report.lines} lines paid short for {report.carers} carers, "
-        f"{money(report.short_cents)} missing"
-    )
-
-
-def pay_under_rate_csv(report: PayUnderRate) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "carer_reference",
             "period_start",
             "period_end",
@@ -40,15 +19,32 @@ def pay_under_rate_csv(report: PayUnderRate) -> str:
             "expected_cents",
             "short_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.carer_reference,
                 row.period_start.isoformat(),
                 row.period_end.isoformat(),
-                str(row.minutes),
-                str(row.paid_cents),
-                str(row.expected_cents),
-                str(row.short_cents),
+                row.minutes,
+                row.paid_cents,
+                row.expected_cents,
+                row.short_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Period ends", "Hours", "Paid", "At the rate", "Short"],
+        empty="No pay line paid less than the carer's rate.",
+        total=(
+            f"{report.lines} lines paid short for {report.carers} carers, "
+            f"{money(report.short_cents)} missing"
+        ),
+        display_rows=[
+            [
+                row.carer_reference,
+                row.period_end.isoformat(),
+                signed_hours(row.minutes),
+                money(row.paid_cents),
+                money(row.expected_cents),
+                money(row.short_cents),
             ]
             for row in report.rows
         ],

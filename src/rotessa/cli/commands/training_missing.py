@@ -24,10 +24,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 
 def handle_training_missing(ctx: CliContext, args: argparse.Namespace) -> int:
     report = missing_rules.training_missing(ctx.database, course=args.course)
-    ctx.emit(
-        [{"carer_reference": row.carer_reference} for row in report.rows],
-        view_render.training_missing_csv(report)
-        if args.csv
-        else view_render.training_missing_text(report),
-    )
+    common.emit_table(ctx, args, view_render.training_missing_table(report))
     return 0

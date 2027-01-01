@@ -115,10 +115,11 @@ def overlapping(database: Database) -> list[Row]:
     return to work interview is due against the wrong one.
     """
     return database.query_all(
-        "SELECT a.carer_id AS carer, a.kind AS first_kind, a.starts_on AS first_start, "
+        "SELECT c.reference AS carer_reference, a.kind AS first_kind, a.starts_on AS first_start, "
         "coalesce(a.ends_on, '9999-12-31') AS first_end, b.kind AS second_kind, "
         "b.starts_on AS second_start, coalesce(b.ends_on, '9999-12-31') AS second_end "
         "FROM absences a JOIN absences b ON b.carer_id = a.carer_id AND b.id > a.id "
+        "JOIN carers c ON c.id = a.carer_id "
         "WHERE a.starts_on <= coalesce(b.ends_on, '9999-12-31') "
         "AND b.starts_on <= coalesce(a.ends_on, '9999-12-31') "
         "ORDER BY a.carer_id, a.starts_on, b.starts_on",
@@ -138,4 +139,14 @@ def ends_before_it_starts(database: Database, *, start: date, end: date) -> list
         "WHERE starts_on BETWEEN ? AND ? AND ends_on IS NOT NULL AND ends_on < starts_on "
         "ORDER BY starts_on, id",
         (start.isoformat(), end.isoformat()),
+    )
+
+
+def spells_with_carers(database: Database, *, start: date, end: date) -> list[Row]:
+    """Dates and carer details for every spell touching the window."""
+    return database.query_all(
+        "SELECT c.reference, c.name, a.starts_on, a.ends_on "
+        "FROM absences a JOIN carers c ON a.carer_id = c.id "
+        "WHERE a.starts_on <= ? AND (a.ends_on IS NULL OR a.ends_on >= ?)",
+        (end.isoformat(), start.isoformat()),
     )

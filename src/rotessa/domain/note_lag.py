@@ -16,7 +16,7 @@ from datetime import date, tzinfo
 from statistics import median
 
 from rotessa.clock import UTC, day_of
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import notes as note_store
@@ -82,11 +82,7 @@ class NoteLag:
 
 def note_lag(database: Database, *, start: date, end: date, zone: tzinfo = UTC) -> NoteLag:
     """How long after each carer's visits their notes were written."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     notes = note_store.for_visits_between(database, start=start, end=end)
     counted: dict[str, int] = {}
     noted: dict[str, int] = {}

@@ -2,28 +2,26 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.client_no_telephone import ClientNoTelephone
 
 
-def client_no_telephone_text(report: ClientNoTelephone) -> str:
+def client_no_telephone_table(report: ClientNoTelephone) -> ReportTable:
     """By reference."""
-    body = listing(
-        report.rows,
-        "Every active client has a number.",
-        ["Client", "Name", "Funder"],
-        lambda row: [row.client_reference, row.client_name, row.funder_reference],
-    )
-    return (
-        f"{body}\n  {report.clients} of {report.active_clients} active clients have no "
-        f"telephone number ({report.share}%)"
-    )
-
-
-def client_no_telephone_csv(report: ClientNoTelephone) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["client_reference", "client_name", "funder_reference"],
-        [[row.client_reference, row.client_name, row.funder_reference] for row in report.rows],
+    return ReportTable(
+        fields=["client_reference", "client_name", "funder_reference"],
+        rows=[
+            (
+                row.client_reference,
+                row.client_name,
+                row.funder_reference,
+            )
+            for row in report.rows
+        ],
+        headings=["Client", "Name", "Funder"],
+        empty="Every active client has a number.",
+        total=(
+            f"{report.clients} of {report.active_clients} active clients have no "
+            f"telephone number ({report.share}%)"
+        ),
     )

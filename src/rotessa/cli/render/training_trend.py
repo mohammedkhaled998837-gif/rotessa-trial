@@ -2,40 +2,24 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.training_trend import TrainingTrend
 
 
-def training_trend_text(report: TrainingTrend) -> str:
+def training_trend_table(report: TrainingTrend) -> ReportTable:
     """Each month's certificates, carers and courses."""
-    body = listing(
-        report.rows,
-        "No training was completed in the window.",
-        ["Month", "Certificates", "Carers", "Courses"],
-        lambda row: [
-            row.month_start.isoformat()[:7],
-            str(row.certificates),
-            str(row.carers),
-            str(row.courses),
-        ],
-    )
-    return (
-        f"{body}\n  {report.certificates} certificates completed across {len(report.rows)} months"
-    )
-
-
-def training_trend_csv(report: TrainingTrend) -> str:
-    """The same rows as a file, one month each."""
-    return csv_text(
-        ["month", "certificates", "carers", "courses"],
-        [
-            [
+    return ReportTable(
+        fields=["month", "certificates", "carers", "courses"],
+        rows=[
+            (
                 row.month_start.isoformat()[:7],
-                str(row.certificates),
-                str(row.carers),
-                str(row.courses),
-            ]
+                row.certificates,
+                row.carers,
+                row.courses,
+            )
             for row in report.rows
         ],
+        headings=["Month", "Certificates", "Carers", "Courses"],
+        empty="No training was completed in the window.",
+        total=(f"{report.certificates} certificates completed across {len(report.rows)} months"),
     )

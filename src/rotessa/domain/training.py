@@ -163,12 +163,18 @@ def requirement(database: Database, carer: Carer, skill: str | None, *, on: date
     cannot take it. The reason names the course and the day, because "not
     qualified" is not something a manager can act on.
     """
-    if skill is None:
-        return None
-    course = SKILL_COURSES.get(skill.strip().lower())
+    course = course_for(skill)
     if course is None:
         return None
     held = training_store.latest_per_course(database, carer.id).get(course)
+    return course_issue(course, held, on)
+
+
+def course_for(skill: str | None) -> TrainingCourse | None:
+    return None if skill is None else SKILL_COURSES.get(skill.strip().lower())
+
+
+def course_issue(course: TrainingCourse, held: Training | None, on: date) -> str | None:
     if held is None:
         return f"the {course} course is not on record"
     if held.expires_on is not None and held.expires_on < on:

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -49,11 +49,7 @@ class IncidentNoSummary:
 
 def incident_no_summary(database: Database, *, start: date, end: date) -> IncidentNoSummary:
     """Which incidents in the window say nothing about what happened."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     recorded = 0
     rows: list[IncidentWithoutSummary] = []
     for incident in incident_store.between(database, start=start, end=end):

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -59,35 +59,14 @@ class PayHourTrend:
         return sum(month.paid_cents for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def pay_hour_trend(database: Database, *, start: date, end: date) -> PayHourTrend:
     """What the agency paid an hour in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     lines = pay_line_store.pay_movements(database, start=start, end=end, include_payments=True)
 
     months: list[PayHourMonth] = []
-    for month in _span(start, end):
-        entries = [line for line in lines if _month_start(line.day_on) == month]
+    for month in month_starts(start, end):
+        entries = [line for line in lines if month_start(line.day_on) == month]
         in_month = [line for line in entries if line.kind != "payment"]
         paid = [line for line in entries if line.kind == "payment"]
         months.append(

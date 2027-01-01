@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from rotessa.domain.timeframe import check_window
 from rotessa.errors import InputError
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -85,11 +86,7 @@ def rate_changes(
     database: Database, *, start: date, end: date, side: str = "funder"
 ) -> RateChanges:
     """The rate changes made in the window, on the side the caller asked for."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     if side == "funder":
         return _changes(
             database,

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import complaints as complaint_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
@@ -47,11 +47,7 @@ class ComplaintClients:
 
 def complaint_clients(database: Database, *, start: date, end: date) -> ComplaintClients:
     """How many complaints each client drew in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[int]] = {}
     unnamed = 0
     for complaint in complaint_store.between(database, start=start, end=end):

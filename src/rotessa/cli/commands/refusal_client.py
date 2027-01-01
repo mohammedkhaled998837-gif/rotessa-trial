@@ -10,17 +10,6 @@ from rotessa.cli.render import refusal_client as view_render
 from rotessa.domain import refusal_client as refusal_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refusal by client report."""
-    parser = common.add_window(
-        actions,
-        "refusal-client",
-        "which clients refused their medicine, and what share of their doses that was",
-        handle_refusal_client,
-    )
-    common.add_csv(parser)
-
-
 def handle_refusal_client(ctx: CliContext, args: argparse.Namespace) -> int:
     report = refusal_rules.refusal_client(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -38,3 +27,11 @@ def handle_refusal_client(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.refusal_client_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refusal-client",
+    "which clients refused their medicine, and what share of their doses that was",
+    handle_refusal_client,
+    dates="window",
+)

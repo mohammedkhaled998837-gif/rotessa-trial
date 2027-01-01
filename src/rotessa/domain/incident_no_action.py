@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -48,11 +48,7 @@ class IncidentNoAction:
 
 def incident_no_action(database: Database, *, start: date, end: date) -> IncidentNoAction:
     """Which incidents in the window carry no action."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     incidents: Sequence[Incident] = incident_store.between(database, start=start, end=end)
 
     rows: list[BareIncident] = []

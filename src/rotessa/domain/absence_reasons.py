@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, days_inside
 from rotessa.specs.enums import AbsenceKind
 from rotessa.store import absences as absence_store
 from rotessa.store.database import Database
@@ -62,29 +62,16 @@ class AbsenceReport:
     reasons: tuple[ReasonDays, ...]
 
 
-def _days_inside(starts_on: date, ends_on: date | None, *, start: date, end: date) -> int:
-    """The days of an absence that fall inside the window, counting both ends."""
-    first = max(starts_on, start)
-    last = min(ends_on or end, end)
-    if last < first:
-        return 0
-    return (last - first).days + 1
-
-
 def absence_report(database: Database, *, start: date, end: date) -> AbsenceReport:
     """Every absence that touched the window, counted by kind and by reason."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     kinds: dict[str, list[int]] = {str(kind): [0, 0, 0] for kind in KINDS}
     reasons: dict[str, list[int]] = {}
     carers: set[str] = set()
     total_days = 0
     total_absences = 0
     for absence in absence_store.between(database, start=start, end=end):
-        days = _days_inside(absence.starts_on, absence.ends_on, start=start, end=end)
+        days = days_inside(absence.starts_on, absence.ends_on, start=start, end=end)
         if days == 0:
             continue
         entry = kinds.setdefault(str(absence.kind), [0, 0, 0])

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import MedOutcome
 from rotessa.store import medication as medication_store
 from rotessa.store.database import Database
@@ -61,11 +61,7 @@ class RefusalTrend:
 
 def refusal_trend(database: Database, *, start: date, end: date) -> RefusalTrend:
     """How often a dose was refused in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[date, list[int]] = {}
     for event in medication_store.events_between(database, start=start, end=end):
         month = event.due_on.replace(day=1)

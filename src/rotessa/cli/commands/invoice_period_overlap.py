@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_period_overlap as view_render
 from rotessa.domain import invoice_period_overlap as period_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice period overlap report."""
-    parser = actions.add_parser(
-        "invoice-period-overlap",
-        help="which live invoices for one funder claim overlapping days",
-    )
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_invoice_period_overlap)
-
-
 def handle_invoice_period_overlap(ctx: CliContext, args: argparse.Namespace) -> int:
     report = period_rules.invoice_period_overlap(ctx.database)
     ctx.emit(
@@ -42,3 +31,10 @@ def handle_invoice_period_overlap(ctx: CliContext, args: argparse.Namespace) -> 
         else view_render.invoice_period_overlap_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-period-overlap",
+    "which live invoices for one funder claim overlapping days",
+    handle_invoice_period_overlap,
+)

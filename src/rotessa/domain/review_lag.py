@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import ClientStatus
 from rotessa.store import parties as client_store
 from rotessa.store import plans as plan_store
@@ -57,11 +57,7 @@ class ReviewLagReport:
 
 def review_lag(database: Database, *, start: date, end: date) -> ReviewLagReport:
     """The reviews whose next plan version started in the window, latest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[LateReview] = []
     for client in client_store.list_clients(database, status=ClientStatus.ACTIVE):
         plans = sorted(plan_store.plans_for(database, client.id), key=lambda plan: plan.version)

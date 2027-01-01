@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start
 from rotessa.store import credits as credit_store
 from rotessa.store.database import Database
 from rotessa.store.records import CreditNote
@@ -53,27 +53,19 @@ class CreditReasons:
         return len({row.reason for row in self.rows})
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
 def credit_reasons(database: Database, *, start: date, end: date) -> CreditReasons:
     """What came off the invoices in each month, grouped by the reason written down."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     notes: Sequence[CreditNote] = credit_store.between(database, start=start, end=end)
 
     totals: dict[date, int] = {}
     for note in notes:
-        month = _month_start(note.issued_on)
+        month = month_start(note.issued_on)
         totals[month] = totals.get(month, 0) + note.amount_cents
 
     grouped: dict[tuple[date, str], list[CreditNote]] = {}
     for note in notes:
-        grouped.setdefault((_month_start(note.issued_on), note.reason), []).append(note)
+        grouped.setdefault((month_start(note.issued_on), note.reason), []).append(note)
 
     rows = [
         CreditReason(

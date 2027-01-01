@@ -109,12 +109,14 @@ the commit after it and the incident is recorded in `CHANGELOG.md`.
 `tools/duplication.mjs` measures exact duplicate logic lines across the whole
 tree and repeated six-line blocks in the product sources. Test setup is excluded
 from the block measure: the same three commands seeding the same three records
-is readable repetition, not a piece of knowledge living in two places. The ceilings only ever ratchet **down**. If a change makes the
-gate red, the change is what gets fixed, never the ceiling. The ceiling is 17% exact and 15 blocks. Release
-0.137.1 measures **28.7% exact and 1,009 blocks**, over both, so the CI step reports the numbers
-and does not block. Most of the repetition is in the report modules, where the domain, the command
-and the renderer of each report have the same shape. The refusal of a window that ends before it
-starts is the first piece to move into one place.
+is readable repetition, not a piece of knowledge living in two places.
+
+The ceilings remain 17% exact and 15 blocks. Release 0.138.0 measures **27.69% exact and 811 blocks**,
+so the CI step remains informational. Release 0.137.2 measured 28.69% and 1,013 blocks.
+
+Use the date helpers in `domain/timeframe.py` for matching window and calendar rules. Reports with
+the same fields and values in JSON and CSV can use `ReportTable` and supply separate display rows
+for the printed table. Keep different units, date boundaries and status rules explicit.
 
 ## How the code is arranged
 

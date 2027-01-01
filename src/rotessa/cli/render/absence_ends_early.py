@@ -2,35 +2,30 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.absence_ends_early import AbsenceEndsEarly
 
 
-def absence_ends_early_text(report: AbsenceEndsEarly) -> str:
+def absence_ends_early_table(report: AbsenceEndsEarly) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every absence ends after it starts.",
-        ["Carer", "Kind", "From", "To", "Days backwards"],
-        lambda row: [
-            row.carer_reference,
-            row.kind,
-            row.starts_on.isoformat(),
-            row.ends_on.isoformat(),
-            str(row.days_backwards),
-        ],
-    )
-    return f"{body}\n  {report.absences} of {report.recorded} absences end before they start"
-
-
-def absence_ends_early_csv(report: AbsenceEndsEarly) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["absence_id", "carer_reference", "kind", "starts_on", "ends_on", "days_backwards"],
-        [
-            [
+    return ReportTable(
+        fields=["absence_id", "carer_reference", "kind", "starts_on", "ends_on", "days_backwards"],
+        rows=[
+            (
                 row.absence_id,
+                row.carer_reference,
+                row.kind,
+                row.starts_on.isoformat(),
+                row.ends_on.isoformat(),
+                row.days_backwards,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Kind", "From", "To", "Days backwards"],
+        empty="Every absence ends after it starts.",
+        total=(f"{report.absences} of {report.recorded} absences end before they start"),
+        display_rows=[
+            [
                 row.carer_reference,
                 row.kind,
                 row.starts_on.isoformat(),

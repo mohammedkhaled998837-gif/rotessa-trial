@@ -10,14 +10,6 @@ from rotessa.cli.render import client_margin_trend as view_render
 from rotessa.domain import client_margin_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client margin trend report."""
-    parser = common.add_window(
-        actions, "client-margin-trend", "what each client made, month by month", handle_margin
-    )
-    common.add_csv(parser)
-
-
 def handle_margin(ctx: CliContext, args: argparse.Namespace) -> int:
     trend = trend_rules.client_margin_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -36,3 +28,11 @@ def handle_margin(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.client_margin_trend_text(trend),
     )
     return 0
+
+
+register = common.report(
+    "client-margin-trend",
+    "what each client made, month by month",
+    handle_margin,
+    dates="window",
+)

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import medication as medication_store
 from rotessa.store import parties as client_store
@@ -52,11 +52,7 @@ def medication_refusal_no_follow_up(
     database: Database, *, start: date, end: date
 ) -> MedicationRefusalNoFollowUp:
     """Which refused doses in the window were never given again."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         RefusalWithoutFollowUp(
             event_id=str(row["event_id"]),

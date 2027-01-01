@@ -2,39 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.client_tasks import ClientTaskReport
 
 
-def client_tasks_text(report: ClientTaskReport) -> str:
+def client_tasks_table(report: ClientTaskReport) -> ReportTable:
     """Each client's tasks, longest first within a client."""
-    body = listing(
-        report.rows,
-        "No delivered care in the window.",
-        ["Client", "Name", "Task", "Visits", "Hours"],
-        lambda row: [
-            row.client_reference,
-            row.client_name,
-            row.task,
-            str(row.visits),
-            signed_hours(row.minutes),
+    return ReportTable(
+        fields=["client", "name", "task", "visits", "minutes"],
+        rows=[
+            (
+                row.client_reference,
+                row.client_name,
+                row.task,
+                row.visits,
+                row.minutes,
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {report.visits} visits across {report.clients} clients"
-
-
-def client_tasks_csv(report: ClientTaskReport) -> str:
-    """The same rows as a file, one client and task each."""
-    return csv_text(
-        ["client", "name", "task", "visits", "minutes"],
-        [
+        headings=["Client", "Name", "Task", "Visits", "Hours"],
+        empty="No delivered care in the window.",
+        total=(f"{report.visits} visits across {report.clients} clients"),
+        display_rows=[
             [
                 row.client_reference,
                 row.client_name,
                 row.task,
                 str(row.visits),
-                str(row.minutes),
+                signed_hours(row.minutes),
             ]
             for row in report.rows
         ],

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as client_store
 from rotessa.store import visit_reports as visit_store
 from rotessa.store.database import Database
@@ -57,11 +57,7 @@ class VisitAfterPlanEndReport:
 
 def visit_after_plan_end(database: Database, *, start: date, end: date) -> VisitAfterPlanEndReport:
     """Which visits in the window fall after their client's plan ended."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         VisitAfterPlanEnd(
             visit_id=str(row["visit_id"]),

@@ -2,39 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.invoice_line_no_description import InvoiceLineNoDescription
 
 
-def invoice_line_no_description_text(report: InvoiceLineNoDescription) -> str:
+def invoice_line_no_description_table(report: InvoiceLineNoDescription) -> ReportTable:
     """By invoice."""
-    body = listing(
-        report.rows,
-        "Every invoice line says what the care was.",
-        ["Invoice", "Funder", "Client", "Minutes", "Money"],
-        lambda row: [
-            row.number,
-            row.funder_reference,
-            row.client_reference,
-            str(row.minutes),
-            money(row.amount_cents),
+    return ReportTable(
+        fields=["number", "funder_reference", "client_reference", "minutes", "amount_cents"],
+        rows=[
+            (
+                row.number,
+                row.funder_reference,
+                row.client_reference,
+                row.minutes,
+                row.amount_cents,
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {report.lines} invoice lines describe nothing"
-
-
-def invoice_line_no_description_csv(report: InvoiceLineNoDescription) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["number", "funder_reference", "client_reference", "minutes", "amount_cents"],
-        [
+        headings=["Invoice", "Funder", "Client", "Minutes", "Money"],
+        empty="Every invoice line says what the care was.",
+        total=(f"{report.lines} invoice lines describe nothing"),
+        display_rows=[
             [
                 row.number,
                 row.funder_reference,
                 row.client_reference,
                 str(row.minutes),
-                str(row.amount_cents),
+                money(row.amount_cents),
             ]
             for row in report.rows
         ],

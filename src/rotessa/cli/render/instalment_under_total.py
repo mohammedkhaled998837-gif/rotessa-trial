@@ -2,35 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.instalment_under_total import InstalmentUnderTotalReport
 
 
-def instalment_under_total_text(report: InstalmentUnderTotalReport) -> str:
+def instalment_under_total_table(report: InstalmentUnderTotalReport) -> ReportTable:
     """By invoice."""
-    body = listing(
-        report.rows,
-        "Every instalment schedule adds up to its whole invoice.",
-        ["Invoice", "Funder", "Total", "Scheduled", "Short"],
-        lambda row: [
-            row.number,
-            row.funder_reference,
-            money(row.total_cents),
-            money(row.scheduled_cents),
-            money(row.short_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {report.invoices} invoices carry instalment schedules that leave "
-        f"{money(report.short_cents)} with no day to collect it"
-    )
-
-
-def instalment_under_total_csv(report: InstalmentUnderTotalReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "invoice_id",
             "number",
             "funder_reference",
@@ -38,14 +18,30 @@ def instalment_under_total_csv(report: InstalmentUnderTotalReport) -> str:
             "scheduled_cents",
             "short_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.invoice_id,
                 row.number,
                 row.funder_reference,
-                str(row.total_cents),
-                str(row.scheduled_cents),
-                str(row.short_cents),
+                row.total_cents,
+                row.scheduled_cents,
+                row.short_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Invoice", "Funder", "Total", "Scheduled", "Short"],
+        empty="Every instalment schedule adds up to its whole invoice.",
+        total=(
+            f"{report.invoices} invoices carry instalment schedules that leave "
+            f"{money(report.short_cents)} with no day to collect it"
+        ),
+        display_rows=[
+            [
+                row.number,
+                row.funder_reference,
+                money(row.total_cents),
+                money(row.scheduled_cents),
+                money(row.short_cents),
             ]
             for row in report.rows
         ],

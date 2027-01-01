@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import MedOutcome
 from rotessa.store import medication as medication_store
 from rotessa.store import parties as client_store
@@ -55,11 +55,7 @@ class RefusalClient:
 
 def refusal_client(database: Database, *, start: date, end: date) -> RefusalClient:
     """Which clients refused doses in the window, and what share of their doses."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     events: Sequence[MedicationEvent] = medication_store.events_between(
         database, start=start, end=end
     )

@@ -2,45 +2,36 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.invoice_period_gap import InvoicePeriodGap
 
 
-def invoice_period_gap_text(report: InvoicePeriodGap) -> str:
+def invoice_period_gap_table(report: InvoicePeriodGap) -> ReportTable:
     """By funder."""
-    body = listing(
-        report.rows,
-        "Every day of care falls inside an invoice.",
-        ["Funder", "After", "Ends", "Before", "Starts", "Days unbilled"],
-        lambda row: [
-            row.funder_reference,
-            row.before_number,
-            row.before_end.isoformat(),
-            row.after_number,
-            row.after_start.isoformat(),
-            str(row.days),
+    return ReportTable(
+        fields=[
+            "funder_reference",
+            "before_number",
+            "before_end",
+            "after_number",
+            "after_start",
+            "days",
         ],
-    )
-    return (
-        f"{body}\n  {report.gaps} stretches of {report.days} days across {report.funders} funders "
-        "fall between two invoices and were never billed"
-    )
-
-
-def invoice_period_gap_csv(report: InvoicePeriodGap) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["funder_reference", "before_number", "before_end", "after_number", "after_start", "days"],
-        [
-            [
+        rows=[
+            (
                 row.funder_reference,
                 row.before_number,
                 row.before_end.isoformat(),
                 row.after_number,
                 row.after_start.isoformat(),
-                str(row.days),
-            ]
+                row.days,
+            )
             for row in report.rows
         ],
+        headings=["Funder", "After", "Ends", "Before", "Starts", "Days unbilled"],
+        empty="Every day of care falls inside an invoice.",
+        total=(
+            f"{report.gaps} stretches of {report.days} days across {report.funders} funders "
+            "fall between two invoices and were never billed"
+        ),
     )

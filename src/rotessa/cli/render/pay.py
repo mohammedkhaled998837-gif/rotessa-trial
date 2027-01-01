@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from rotessa.cli.render.base import listing, money
-from rotessa.domain.payroll import PayVariance, UnpaidRun
+from rotessa.domain.payroll import OpenPayroll, PayVariance, UnpaidRun
 from rotessa.store.records import PayLine
 
 
@@ -83,10 +83,16 @@ def unpaid_pay_payload(run: UnpaidRun) -> dict[str, Any]:
     }
 
 
-def unpaid_pay_text(rows: Sequence[UnpaidRun]) -> str:
-    """The unpaid pay runs, oldest first."""
-    return listing(
-        rows,
+def unpaid_pay_text(report: OpenPayroll) -> str:
+    """Show recent open amounts even when no payment needs chasing yet."""
+    notices = [
+        f"{money(amount)} open, chase from {day.isoformat()}."
+        for day, amount in sorted(report.by_chase_date.items())
+    ]
+    if notices and not report.overdue:
+        return "\n".join(notices)
+    body = listing(
+        report.overdue,
         "Every carer has been paid for every finished period.",
         ["Period", "Carer", "Minutes", "Amount", "Days"],
         lambda run: [
@@ -97,3 +103,4 @@ def unpaid_pay_text(rows: Sequence[UnpaidRun]) -> str:
             str(run.days_since_period_end),
         ],
     )
+    return "\n".join([body, *notices])

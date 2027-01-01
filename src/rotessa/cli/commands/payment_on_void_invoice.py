@@ -10,17 +10,6 @@ from rotessa.cli.render import payment_on_void_invoice as view_render
 from rotessa.domain import payment_on_void_invoice as void_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the payment on void invoice report."""
-    parser = common.add_window(
-        actions,
-        "payment-on-void-invoice",
-        "withdrawn invoices with unmatched receipts",
-        handle_payment_on_void_invoice,
-    )
-    common.add_csv(parser)
-
-
 def handle_payment_on_void_invoice(ctx: CliContext, args: argparse.Namespace) -> int:
     report = void_rules.payment_on_void_invoice(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_payment_on_void_invoice(ctx: CliContext, args: argparse.Namespace) ->
         else view_render.payment_on_void_invoice_text(report),
     )
     return 0
+
+
+register = common.report(
+    "payment-on-void-invoice",
+    "withdrawn invoices with unmatched receipts",
+    handle_payment_on_void_invoice,
+    dates="window",
+)

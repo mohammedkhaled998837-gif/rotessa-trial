@@ -10,17 +10,6 @@ from rotessa.cli.render import plan_task_value as view_render
 from rotessa.domain import plan_task_value as value_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the plan task value report."""
-    parser = actions.add_parser(
-        "plan-task-value", help="what the planned care is worth a week, by kind of care"
-    )
-    parser.add_argument("--as-of", type=common.iso_date)
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_plan_task_value)
-
-
 def handle_plan_task_value(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = value_rules.plan_task_value(ctx.database, as_of=as_of)
@@ -40,3 +29,11 @@ def handle_plan_task_value(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.plan_task_value_text(report),
     )
     return 0
+
+
+register = common.report(
+    "plan-task-value",
+    "what the planned care is worth a week, by kind of care",
+    handle_plan_task_value,
+    dates="as-of",
+)

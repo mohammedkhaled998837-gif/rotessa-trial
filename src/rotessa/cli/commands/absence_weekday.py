@@ -10,17 +10,6 @@ from rotessa.cli.render import absence_weekday as view_render
 from rotessa.domain import absence_weekday as weekday_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the absence weekday report."""
-    parser = common.add_window(
-        actions,
-        "absence-weekday",
-        "which days of the week carers are away on",
-        handle_absence_weekday,
-    )
-    common.add_csv(parser)
-
-
 def handle_absence_weekday(ctx: CliContext, args: argparse.Namespace) -> int:
     pattern = weekday_rules.absence_by_weekday(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -33,3 +22,11 @@ def handle_absence_weekday(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.absence_weekday_text(pattern),
     )
     return 0
+
+
+register = common.report(
+    "absence-weekday",
+    "which days of the week carers are away on",
+    handle_absence_weekday,
+    dates="window",
+)

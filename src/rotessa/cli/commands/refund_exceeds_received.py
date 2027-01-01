@@ -10,17 +10,6 @@ from rotessa.cli.render import refund_exceeds_received as view_render
 from rotessa.domain import refund_exceeds_received as refund_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refund exceeds received report."""
-    parser = common.add_window(
-        actions,
-        "refund-exceeds-received",
-        "which invoices gave back more than they took in",
-        handle_refund_exceeds_received,
-    )
-    common.add_csv(parser)
-
-
 def handle_refund_exceeds_received(ctx: CliContext, args: argparse.Namespace) -> int:
     report = refund_rules.refund_exceeds_received(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_refund_exceeds_received(ctx: CliContext, args: argparse.Namespace) ->
         else view_render.refund_exceeds_received_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refund-exceeds-received",
+    "which invoices gave back more than they took in",
+    handle_refund_exceeds_received,
+    dates="window",
+)

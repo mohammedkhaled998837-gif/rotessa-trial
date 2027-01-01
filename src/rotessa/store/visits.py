@@ -453,3 +453,26 @@ def moved_from_the_plan_line(database: Database, *, start: date, end: date) -> l
         "ORDER BY v.visit_date, v.client_id",
         (start.isoformat(), end.isoformat()),
     )
+
+
+def last_completed_carer(database: Database, *, client_id: str, before: date) -> str | None:
+    row = database.query_one(
+        "SELECT carer_id FROM visits WHERE client_id = ? AND state = 'completed' "
+        "AND carer_id IS NOT NULL AND visit_date < ? "
+        "ORDER BY visit_date DESC, window_start_minute DESC LIMIT 1",
+        (client_id, before.isoformat()),
+    )
+    return None if row is None else str(row["carer_id"])
+
+
+def diaries_on(database: Database, day_on: date) -> dict[str, list[Visit]]:
+    """Occupying visits by carer, with the same states as a single carer's diary."""
+    rows = database.query_all(
+        f"SELECT {_COLUMNS} FROM visits WHERE visit_date = ? AND carer_id IS NOT NULL "
+        "AND state IN (SELECT value FROM json_each(?)) ORDER BY window_start_minute",
+        (day_on.isoformat(), json_array(_OCCUPYING)),
+    )
+    diaries: dict[str, list[Visit]] = {}
+    for row in rows:
+        diaries.setdefault(str(row["carer_id"]), []).append(to_record(row))
+    return diaries

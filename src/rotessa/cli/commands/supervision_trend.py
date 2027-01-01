@@ -10,17 +10,6 @@ from rotessa.cli.render import supervision_trend as view_render
 from rotessa.domain import supervision_trend as trend_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the supervision trend report."""
-    parser = common.add_window(
-        actions,
-        "supervision-trend",
-        "supervision conversations month by month",
-        handle_supervision_trend,
-    )
-    common.add_csv(parser)
-
-
 def handle_supervision_trend(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = trend_rules.supervision_trend(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -37,3 +26,11 @@ def handle_supervision_trend(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.supervision_trend_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "supervision-trend",
+    "supervision conversations month by month",
+    handle_supervision_trend,
+    dates="window",
+)

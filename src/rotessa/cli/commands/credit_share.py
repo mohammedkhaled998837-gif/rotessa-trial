@@ -10,17 +10,6 @@ from rotessa.cli.render import credit_share as view_render
 from rotessa.domain import credit_share as share_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the credit share report."""
-    parser = common.add_window(
-        actions,
-        "credit-share",
-        "how much of each funder's billing was corrected away",
-        handle_credit,
-    )
-    common.add_csv(parser)
-
-
 def handle_credit(ctx: CliContext, args: argparse.Namespace) -> int:
     report = share_rules.credit_share(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -37,3 +26,11 @@ def handle_credit(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.credit_share_csv(report) if args.csv else view_render.credit_share_text(report),
     )
     return 0
+
+
+register = common.report(
+    "credit-share",
+    "how much of each funder's billing was corrected away",
+    handle_credit,
+    dates="window",
+)

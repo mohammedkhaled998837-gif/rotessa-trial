@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from rotessa.domain.timeframe import check_window
 from rotessa.errors import InputError
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
@@ -66,11 +67,7 @@ def complaint_late(
     target_days: int = DEFAULT_TARGET_DAYS,
 ) -> ComplaintLate:
     """Which complaints received in the window were answered past the target."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     if target_days < 0:
         raise InputError(
             "the target cannot be negative",

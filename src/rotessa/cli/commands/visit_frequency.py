@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_frequency as view_render
 from rotessa.domain import visit_frequency as frequency_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit frequency report."""
-    parser = common.add_window(
-        actions,
-        "visit-frequency",
-        "whether each client gets the visits the plan asks for",
-        handle_visit_frequency,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_frequency(ctx: CliContext, args: argparse.Namespace) -> int:
     rows = frequency_rules.visit_frequency(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -38,3 +27,11 @@ def handle_visit_frequency(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.visit_frequency_text(rows),
     )
     return 0
+
+
+register = common.report(
+    "visit-frequency",
+    "whether each client gets the visits the plan asks for",
+    handle_visit_frequency,
+    dates="window",
+)

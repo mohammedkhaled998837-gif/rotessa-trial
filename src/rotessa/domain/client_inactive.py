@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as client_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -49,11 +49,7 @@ class ClientInactive:
 
 def client_inactive(database: Database, *, start: date, end: date) -> ClientInactive:
     """Which clients had no visit in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     clients = client_store.list_clients(database)
     visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
     seen = {visit.client_id for visit in visits}

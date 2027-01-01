@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -70,11 +70,7 @@ class LengthShape:
 
 def visit_lengths(database: Database, *, start: date, end: date) -> LengthShape:
     """The completed visits in the window, by the length they were booked for."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits: dict[str, int] = {label: 0 for label, _, _ in BANDS}
     minutes: dict[str, int] = dict.fromkeys(visits, 0)
     for visit in visit_store.between(

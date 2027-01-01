@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import payroll
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -52,11 +52,7 @@ class CarerCostTrend:
 
 def carer_cost_trend(database: Database, *, start: date, end: date) -> CarerCostTrend:
     """What an hour of each carer's work cost, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     by_carer_month: dict[tuple[str, date], list[Visit]] = {}
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)

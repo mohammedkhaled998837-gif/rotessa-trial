@@ -10,17 +10,6 @@ from rotessa.cli.render import dispute_resolved_before_opened as view_render
 from rotessa.domain import dispute_resolved_before_opened as dispute_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the dispute resolved before opened report."""
-    parser = common.add_window(
-        actions,
-        "dispute-resolved-before-opened",
-        "which queries were resolved before they were opened",
-        handle_dispute_resolved_before_opened,
-    )
-    common.add_csv(parser)
-
-
 def handle_dispute_resolved_before_opened(ctx: CliContext, args: argparse.Namespace) -> int:
     report = dispute_rules.dispute_resolved_before_opened(
         ctx.database, start=args.start, end=args.end
@@ -43,3 +32,11 @@ def handle_dispute_resolved_before_opened(ctx: CliContext, args: argparse.Namesp
         else view_render.dispute_resolved_before_opened_text(report),
     )
     return 0
+
+
+register = common.report(
+    "dispute-resolved-before-opened",
+    "which queries were resolved before they were opened",
+    handle_dispute_resolved_before_opened,
+    dates="window",
+)

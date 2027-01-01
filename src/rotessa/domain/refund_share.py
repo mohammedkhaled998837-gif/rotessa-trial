@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_views
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store.database import Database
 
 
@@ -53,11 +53,7 @@ class RefundShare:
 
 def refund_share(database: Database, *, start: date, end: date) -> RefundShare:
     """The money sent back, month by month, against what arrived."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     refunded = {
         row.month_start: (row.lines, row.amount_cents)
         for row in money_views.refunds_by_month(database, start=start, end=end)
@@ -67,8 +63,7 @@ def refund_share(database: Database, *, start: date, end: date) -> RefundShare:
         for row in money_views.cash_by_month(database, start=start, end=end)
     }
     months: list[RefundMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         count, amount = refunded.get(first, (0, 0))
         months.append(
             RefundMonth(
@@ -77,10 +72,5 @@ def refund_share(database: Database, *, start: date, end: date) -> RefundShare:
                 refunded_cents=amount,
                 received_cents=received.get(first, 0),
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return RefundShare(months=tuple(months))

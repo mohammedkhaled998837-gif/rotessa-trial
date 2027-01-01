@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
@@ -59,11 +59,7 @@ def supervision_carer_gap(
     database: Database, *, start: date, end: date, lookback_days: int = 366
 ) -> SupervisionCarerGap:
     """How long each carer waited between supervisions in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[Supervision] = supervision_store.between(
         database, start=start - timedelta(days=lookback_days), end=end
     )

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as client_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -58,11 +58,7 @@ def visit_moved_from_plan(
     database: Database, *, start: date, end: date
 ) -> VisitMovedFromPlanReport:
     """Which visits in the window were moved away from their plan line."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         VisitMovedFromPlan(
             visit_id=str(row["visit_id"]),

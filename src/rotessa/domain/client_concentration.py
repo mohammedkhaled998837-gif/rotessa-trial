@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
@@ -64,11 +64,7 @@ class ClientConcentration:
 
 def client_concentration(database: Database, *, start: date, end: date) -> ClientConcentration:
     """What each client was billed in the window, the biggest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         ClientShare(
             client_reference=str(line["client"]),

@@ -10,14 +10,6 @@ from rotessa.cli.render import invoice_no_lines as view_render
 from rotessa.domain import invoice_no_lines as empty_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the empty invoice report."""
-    parser = actions.add_parser("invoice-no-lines", help="which issued invoices carry no lines")
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_invoice_no_lines)
-
-
 def handle_invoice_no_lines(ctx: CliContext, args: argparse.Namespace) -> int:
     report = empty_rules.invoice_no_lines(ctx.database)
     ctx.emit(
@@ -35,3 +27,10 @@ def handle_invoice_no_lines(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.invoice_no_lines_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-no-lines",
+    "which issued invoices carry no lines",
+    handle_invoice_no_lines,
+)

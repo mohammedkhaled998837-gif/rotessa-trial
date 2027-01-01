@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.carer_overtime import CarerOvertime
 
 
@@ -12,36 +12,32 @@ def _share(value: float | None) -> str:
     return "-" if value is None else f"{value:.0%}"
 
 
-def carer_overtime_text(report: CarerOvertime) -> str:
+def carer_overtime_table(report: CarerOvertime) -> ReportTable:
     """Every carer over their contract, the furthest over first."""
-    body = listing(
-        report.rows,
-        "No carer is booked past their contract in the window.",
-        ["Carer", "Booked", "Contracted", "Over", "Share"],
-        lambda row: [
-            row.carer_reference,
-            signed_hours(row.booked_minutes),
-            signed_hours(row.contracted_minutes),
-            signed_hours(row.over_minutes),
-            _share(row.over_share),
+    return ReportTable(
+        fields=["carer_reference", "booked_minutes", "contracted_minutes", "over_minutes"],
+        rows=[
+            (
+                row.carer_reference,
+                row.booked_minutes,
+                row.contracted_minutes,
+                row.over_minutes,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.carers} carers are over their contract by "
-        f"{signed_hours(report.over_minutes)} across {report.weeks} weeks"
-    )
-
-
-def carer_overtime_csv(report: CarerOvertime) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "booked_minutes", "contracted_minutes", "over_minutes"],
-        [
+        headings=["Carer", "Booked", "Contracted", "Over", "Share"],
+        empty="No carer is booked past their contract in the window.",
+        total=(
+            f"{report.carers} carers are over their contract by "
+            f"{signed_hours(report.over_minutes)} across {report.weeks} weeks"
+        ),
+        display_rows=[
             [
                 row.carer_reference,
-                str(row.booked_minutes),
-                str(row.contracted_minutes),
-                str(row.over_minutes),
+                signed_hours(row.booked_minutes),
+                signed_hours(row.contracted_minutes),
+                signed_hours(row.over_minutes),
+                _share(row.over_share),
             ]
             for row in report.rows
         ],

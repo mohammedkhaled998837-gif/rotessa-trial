@@ -25,18 +25,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 def handle_credential_due(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = due_rules.credential_due(ctx.database, as_of=as_of, horizon_days=args.horizon_days)
-    ctx.emit(
-        [
-            {
-                "carer_reference": row.carer_reference,
-                "kind": row.kind,
-                "expires_on": row.expires_on.isoformat(),
-                "days_left": row.days_left,
-            }
-            for row in report.rows
-        ],
-        view_render.credential_due_csv(report)
-        if args.csv
-        else view_render.credential_due_text(report),
-    )
+    common.emit_table(ctx, args, view_render.credential_due_table(report))
     return 0

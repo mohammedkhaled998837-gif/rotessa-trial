@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import incidents as incident_store
 from rotessa.store import parties as client_store
 from rotessa.store.database import Database
@@ -46,11 +46,7 @@ class IncidentNoVisit:
 
 def incident_no_visit(database: Database, *, start: date, end: date) -> IncidentNoVisit:
     """Which incidents in the window carry no visit."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[IncidentWithoutVisit] = []
     for incident in incident_store.between(database, start=start, end=end):
         if incident.visit_id is not None:

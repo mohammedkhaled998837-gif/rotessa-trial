@@ -10,14 +10,6 @@ from rotessa.cli.render import note_lag as view_render
 from rotessa.domain import note_lag as lag_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the note lag report."""
-    parser = common.add_window(
-        actions, "note-lag", "how long after a visit its note was written", handle_note_lag
-    )
-    common.add_csv(parser)
-
-
 def handle_note_lag(ctx: CliContext, args: argparse.Namespace) -> int:
     report = lag_rules.note_lag(ctx.database, start=args.start, end=args.end, zone=ctx.clock.zone())
     ctx.emit(
@@ -38,3 +30,11 @@ def handle_note_lag(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.note_lag_csv(report) if args.csv else view_render.note_lag_text(report),
     )
     return 0
+
+
+register = common.report(
+    "note-lag",
+    "how long after a visit its note was written",
+    handle_note_lag,
+    dates="window",
+)

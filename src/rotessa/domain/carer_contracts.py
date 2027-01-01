@@ -16,8 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.domain.timeframe import week_bounds
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, week_bounds
 from rotessa.specs.enums import CarerStatus, VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -71,11 +70,7 @@ def carer_contracts(database: Database, *, start: date, end: date) -> ContractRe
     A carer the rota gave nothing still keeps their row: an empty week is the largest
     shortfall there is, and a report that drops it hides the person it matters for.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     weeks = _weeks_in(start, end)
     rostered: dict[str, int] = {}
     for visit in visit_store.between(database, start=start, end=end, states=ROSTERED_STATES):

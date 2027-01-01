@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
 
@@ -45,11 +45,7 @@ class ComplaintNoAck:
 
 def complaint_no_ack(database: Database, *, start: date, end: date) -> ComplaintNoAck:
     """Which complaints received in the window were never acknowledged."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[UnacknowledgedComplaint] = []
     for complaint in complaint_store.between(database, start=start, end=end):
         if complaint.acknowledged_on is not None:

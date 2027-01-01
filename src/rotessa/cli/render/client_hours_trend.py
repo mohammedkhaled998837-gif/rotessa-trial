@@ -2,38 +2,33 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.client_hours_trend import ClientHoursTrend
 
 
-def client_hours_trend_text(report: ClientHoursTrend) -> str:
+def client_hours_trend_table(report: ClientHoursTrend) -> ReportTable:
     """Each client's months, the client's own months read together."""
-    body = listing(
-        report.rows,
-        "No care was delivered in the window.",
-        ["Client", "Month", "Hours"],
-        lambda row: [
-            row.client_reference,
-            row.month_start.isoformat()[:7],
-            signed_hours(row.delivered_minutes),
+    return ReportTable(
+        fields=["client_reference", "month", "delivered_minutes"],
+        rows=[
+            (
+                row.client_reference,
+                row.month_start.isoformat()[:7],
+                row.delivered_minutes,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {signed_hours(report.delivered_minutes)} delivered"
-        f" across {report.clients} clients"
-    )
-
-
-def client_hours_trend_csv(report: ClientHoursTrend) -> str:
-    """The same rows as a file, one client and month each."""
-    return csv_text(
-        ["client_reference", "month", "delivered_minutes"],
-        [
+        headings=["Client", "Month", "Hours"],
+        empty="No care was delivered in the window.",
+        total=(
+            f"{signed_hours(report.delivered_minutes)} delivered across {report.clients} clients"
+        ),
+        display_rows=[
             [
                 row.client_reference,
                 row.month_start.isoformat()[:7],
-                str(row.delivered_minutes),
+                signed_hours(row.delivered_minutes),
             ]
             for row in report.rows
         ],

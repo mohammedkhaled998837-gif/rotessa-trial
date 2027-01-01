@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing_reports
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
@@ -46,11 +46,7 @@ class FunderDormant:
 
 def funder_dormant(database: Database, *, start: date, end: date) -> FunderDormant:
     """Which funders had no invoice issued in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     funders = party_store.list_funders(database)
     issued = {
         reference

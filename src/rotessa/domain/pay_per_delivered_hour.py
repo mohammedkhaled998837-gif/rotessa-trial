@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import care as care_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
@@ -59,11 +59,7 @@ class PayPerDeliveredHour:
 
 def pay_per_delivered_hour(database: Database, *, start: date, end: date) -> PayPerDeliveredHour:
     """The pay of each month against the care delivered in it."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     pay: dict[date, int] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         month = line.day_on.replace(day=1)
@@ -73,18 +69,12 @@ def pay_per_delivered_hour(database: Database, *, start: date, end: date) -> Pay
         month = movement.day_on.replace(day=1)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     months: list[DeliveredHourMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         months.append(
             DeliveredHourMonth(
                 month_start=first,
                 pay_cents=pay.get(first, 0),
                 delivered_minutes=delivered.get(first, 0),
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return PayPerDeliveredHour(months=tuple(months))

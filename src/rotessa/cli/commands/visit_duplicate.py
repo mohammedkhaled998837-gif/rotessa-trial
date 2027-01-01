@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_duplicate as view_render
 from rotessa.domain import visit_duplicate as duplicate_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visit duplicate report."""
-    parser = common.add_window(
-        actions,
-        "visit-duplicate",
-        "which clients are on the rota twice at the same time",
-        handle_visit_duplicate,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_duplicate(ctx: CliContext, args: argparse.Namespace) -> int:
     report = duplicate_rules.visit_duplicate(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_visit_duplicate(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.visit_duplicate_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-duplicate",
+    "which clients are on the rota twice at the same time",
+    handle_visit_duplicate,
+    dates="window",
+)

@@ -13,6 +13,7 @@ from datetime import date
 
 from rotessa.clock import Clock
 from rotessa.domain.journal import journal
+from rotessa.domain.timeframe import check_window
 from rotessa.domain.timeline import refuse_future
 from rotessa.errors import InputError, RuleError
 from rotessa.ids import new_id
@@ -135,11 +136,7 @@ def refunds_for(database: Database, number: str) -> list[Refund]:
 
 def refunds_in_period(database: Database, *, start: date, end: date) -> list[RefundLine]:
     """Every refund sent in a window, oldest first, with the funder it went to."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     return [
         RefundLine(
             invoice_number=str(row["number"]),

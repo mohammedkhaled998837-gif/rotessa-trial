@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
+from rotessa.domain.timeframe import check_window
 from rotessa.domain.unit_cost import unit_cost
-from rotessa.errors import InputError
 from rotessa.money import round_half_away
 from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
@@ -67,11 +67,7 @@ def rate_gap(database: Database, *, start: date, end: date) -> RateGap:
     compare its rate with, and a funder that was not billed is not a thin contract,
     it is a quiet one.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     cost_per_hour = unit_cost(database, start=start, end=end).cost_per_hour_cents
     minutes: dict[str, int] = {}
     rates = DayRates(database)

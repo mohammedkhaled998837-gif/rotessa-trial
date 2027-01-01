@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -59,11 +59,7 @@ class GapReport:
 
 def visit_gaps(database: Database, *, start: date, end: date) -> GapReport:
     """Every carer's working days in the window, with the minutes between their visits."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days: dict[tuple[str, date], list[tuple[int, int]]] = {}
     for visit in visit_store.between(database, start=start, end=end):
         if visit.carer_id is None or visit.state.value not in WORKED_STATES:

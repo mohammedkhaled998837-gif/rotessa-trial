@@ -2,39 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.carer_tasks import CarerTaskReport
 
 
-def carer_tasks_text(report: CarerTaskReport) -> str:
+def carer_tasks_table(report: CarerTaskReport) -> ReportTable:
     """Each carer's tasks, longest first within a carer."""
-    body = listing(
-        report.rows,
-        "No delivered care in the window.",
-        ["Carer", "Name", "Task", "Visits", "Hours"],
-        lambda row: [
-            row.carer_reference,
-            row.carer_name,
-            row.task,
-            str(row.visits),
-            signed_hours(row.minutes),
+    return ReportTable(
+        fields=["carer", "name", "task", "visits", "minutes"],
+        rows=[
+            (
+                row.carer_reference,
+                row.carer_name,
+                row.task,
+                row.visits,
+                row.minutes,
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {report.visits} visits across {report.carers} carers"
-
-
-def carer_tasks_csv(report: CarerTaskReport) -> str:
-    """The same rows as a file, one carer and task each."""
-    return csv_text(
-        ["carer", "name", "task", "visits", "minutes"],
-        [
+        headings=["Carer", "Name", "Task", "Visits", "Hours"],
+        empty="No delivered care in the window.",
+        total=(f"{report.visits} visits across {report.carers} carers"),
+        display_rows=[
             [
                 row.carer_reference,
                 row.carer_name,
                 row.task,
                 str(row.visits),
-                str(row.minutes),
+                signed_hours(row.minutes),
             ]
             for row in report.rows
         ],

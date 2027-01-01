@@ -10,17 +10,6 @@ from rotessa.cli.render import client_hour_margin as view_render
 from rotessa.domain import client_hour_margin as hour_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client hour margin report."""
-    parser = common.add_window(
-        actions,
-        "client-hour-margin",
-        "what an hour of each client's care leaves after the pay",
-        handle_client_hour_margin,
-    )
-    common.add_csv(parser)
-
-
 def handle_client_hour_margin(ctx: CliContext, args: argparse.Namespace) -> int:
     report = hour_rules.client_hour_margin(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_client_hour_margin(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.client_hour_margin_text(report),
     )
     return 0
+
+
+register = common.report(
+    "client-hour-margin",
+    "what an hour of each client's care leaves after the pay",
+    handle_client_hour_margin,
+    dates="window",
+)

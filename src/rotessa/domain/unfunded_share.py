@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_groups
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
 from rotessa.store.database import Database
@@ -55,11 +55,7 @@ class UnfundedShare:
 
 def unfunded_share(database: Database, *, start: date, end: date) -> UnfundedShare:
     """Unfunded minutes against delivered minutes, one funder at a time."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     unfunded: dict[str, int] = {}
     for line in money_groups.unfunded_lines(database, start=start, end=end):
         unfunded[line.funder_reference] = unfunded.get(line.funder_reference, 0) + line.minutes

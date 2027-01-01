@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
@@ -54,11 +54,7 @@ class InvoiceSizeReport:
 
 def invoice_size(database: Database, *, start: date, end: date) -> InvoiceSizeReport:
     """The invoices issued in the window, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted = {
         month: (invoices, total, largest)
         for month, invoices, total, largest in billing_reports.issued_invoices_by_month(
@@ -66,8 +62,7 @@ def invoice_size(database: Database, *, start: date, end: date) -> InvoiceSizeRe
         )
     }
     months: list[InvoiceMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         invoices, total, largest = counted.get(first, (0, 0, 0))
         months.append(
             InvoiceMonth(
@@ -76,10 +71,5 @@ def invoice_size(database: Database, *, start: date, end: date) -> InvoiceSizeRe
                 billed_cents=total,
                 largest_cents=largest,
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return InvoiceSizeReport(months=tuple(months))

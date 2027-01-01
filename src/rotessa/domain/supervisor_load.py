@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
 
@@ -44,11 +44,7 @@ class SupervisorLoadReport:
 
 def supervisor_load(database: Database, *, start: date, end: date) -> SupervisorLoadReport:
     """Every supervisor who held a conversation in the window, busiest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     held: dict[str, set[str]] = {}
     counts: dict[str, int] = {}
     for supervision in supervision_store.between(database, start=start, end=end):

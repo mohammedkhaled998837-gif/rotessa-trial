@@ -10,17 +10,6 @@ from rotessa.cli.render import payment_no_reference as view_render
 from rotessa.domain import payment_no_reference as reference_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the payment no reference report."""
-    parser = common.add_window(
-        actions,
-        "payment-no-reference",
-        "which payments received in a window carry no reference",
-        handle_payment_no_reference,
-    )
-    common.add_csv(parser)
-
-
 def handle_payment_no_reference(ctx: CliContext, args: argparse.Namespace) -> int:
     report = reference_rules.payment_no_reference(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_payment_no_reference(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.payment_no_reference_text(report),
     )
     return 0
+
+
+register = common.report(
+    "payment-no-reference",
+    "which payments received in a window carry no reference",
+    handle_payment_no_reference,
+    dates="window",
+)

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import refunds as refund_store
 from rotessa.store.database import Database
@@ -52,11 +52,7 @@ class RefundExceedsReceived:
 
 def refund_exceeds_received(database: Database, *, start: date, end: date) -> RefundExceedsReceived:
     """Which invoices refunded more than they received."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         RefundBeyondReceived(
             invoice_reference=str(row["number"]),

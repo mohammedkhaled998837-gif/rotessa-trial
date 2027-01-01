@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.carer_idle import CarerIdle
 
 
@@ -12,26 +12,28 @@ def _share(value: float | None) -> str:
     return "-" if value is None else f"{value:.0%}"
 
 
-def carer_idle_text(report: CarerIdle) -> str:
+def carer_idle_table(report: CarerIdle) -> ReportTable:
     """Every active carer with nothing in the window."""
-    body = listing(
-        report.rows,
-        "Every active carer had a visit in the window.",
-        ["Carer", "Contracted hours a week"],
-        lambda row: [
-            row.carer_reference,
-            signed_hours(row.contracted_minutes_per_week),
+    return ReportTable(
+        fields=["carer_reference", "contracted_minutes_per_week"],
+        rows=[
+            (
+                row.carer_reference,
+                row.contracted_minutes_per_week,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.idle} of {report.carers_on_books} active carers had nothing "
-        f"({_share(report.share)} of the books)"
-    )
-
-
-def carer_idle_csv(report: CarerIdle) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "contracted_minutes_per_week"],
-        [[row.carer_reference, str(row.contracted_minutes_per_week)] for row in report.rows],
+        headings=["Carer", "Contracted hours a week"],
+        empty="Every active carer had a visit in the window.",
+        total=(
+            f"{report.idle} of {report.carers_on_books} active carers had nothing "
+            f"({_share(report.share)} of the books)"
+        ),
+        display_rows=[
+            [
+                row.carer_reference,
+                signed_hours(row.contracted_minutes_per_week),
+            ]
+            for row in report.rows
+        ],
     )

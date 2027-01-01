@@ -10,17 +10,6 @@ from rotessa.cli.render import pause_days as view_render
 from rotessa.domain import pause_days as pause_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pause days report."""
-    parser = common.add_window(
-        actions,
-        "pause-days",
-        "how many days of care each month had suspended, and how many clients that touched",
-        handle_pause_days,
-    )
-    common.add_csv(parser)
-
-
 def handle_pause_days(ctx: CliContext, args: argparse.Namespace) -> int:
     report = pause_rules.pause_days(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -37,3 +26,11 @@ def handle_pause_days(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.pause_days_csv(report) if args.csv else view_render.pause_days_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pause-days",
+    "how many days of care each month had suspended, and how many clients that touched",
+    handle_pause_days,
+    dates="window",
+)

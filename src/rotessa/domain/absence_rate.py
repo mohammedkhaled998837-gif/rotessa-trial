@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, days_inside
 from rotessa.specs.enums import CarerStatus, VisitState
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
@@ -62,11 +62,7 @@ class AbsenceRateReport:
 
 def absence_rate(database: Database, *, start: date, end: date) -> AbsenceRateReport:
     """Each active carer's absence rate in the window, highest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rostered: dict[str, set[date]] = {}
     for visit in visit_store.between(database, start=start, end=end, states=ROSTERED_STATES):
         if visit.carer_id is None:
@@ -74,11 +70,8 @@ def absence_rate(database: Database, *, start: date, end: date) -> AbsenceRateRe
         rostered.setdefault(visit.carer_id, set()).add(visit.visit_date)
     lost: dict[str, int] = {}
     for absence in absence_store.between(database, start=start, end=end):
-        first = max(absence.starts_on, start)
-        last = min(absence.ends_on or end, end)
-        if last < first:
-            continue
-        lost[absence.carer_id] = lost.get(absence.carer_id, 0) + (last - first).days + 1
+        days = days_inside(absence.starts_on, absence.ends_on, start=start, end=end)
+        lost[absence.carer_id] = lost.get(absence.carer_id, 0) + days
     rows: list[CarerAbsenceRate] = []
     for carer in carer_store.list_carers(database, status=CarerStatus.ACTIVE):
         rows.append(

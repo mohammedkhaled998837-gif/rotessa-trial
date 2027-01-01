@@ -10,17 +10,6 @@ from rotessa.cli.render import bank_premium as view_render
 from rotessa.domain import bank_premium as premium_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the bank premium report."""
-    parser = common.add_window(
-        actions,
-        "bank-premium",
-        "what the bank hours cost over the employed ones, month by month",
-        handle_bank_premium,
-    )
-    common.add_csv(parser)
-
-
 def handle_bank_premium(ctx: CliContext, args: argparse.Namespace) -> int:
     report = premium_rules.bank_premium(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_bank_premium(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.bank_premium_csv(report) if args.csv else view_render.bank_premium_text(report),
     )
     return 0
+
+
+register = common.report(
+    "bank-premium",
+    "what the bank hours cost over the employed ones, month by month",
+    handle_bank_premium,
+    dates="window",
+)

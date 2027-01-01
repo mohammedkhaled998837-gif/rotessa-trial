@@ -149,7 +149,10 @@ def blocking_issue(database: Database, carer: Carer, on: date) -> str | None:
     predate the tool. A record that has run out is refused, and the sentence
     says which clearance and which day, so a coordinator can act on it.
     """
-    latest = credential_store.latest_per_kind(database, carer.id)
+    return clearance_issue(credential_store.latest_per_kind(database, carer.id), on)
+
+
+def clearance_issue(latest: dict[CredentialKind, CarerCredential], on: date) -> str | None:
     for kind in ASSIGNMENT_BLOCKING:
         held = latest.get(kind)
         if held is None or held.expires_on is None:

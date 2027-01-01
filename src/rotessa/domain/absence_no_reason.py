@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
@@ -43,11 +43,7 @@ class AbsenceNoReason:
 
 def absence_no_reason(database: Database, *, start: date, end: date) -> AbsenceNoReason:
     """Which absences starting in the window carry no reason."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[AbsenceWithoutReason] = []
     for absence in absence_store.between(database, start=start, end=end):
         if absence.reason.strip():

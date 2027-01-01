@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import coerce
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
@@ -46,11 +46,7 @@ class FunderBehaviour:
 
 def payment_behaviour(database: Database, *, start: date, end: date) -> list[FunderBehaviour]:
     """Every funder whose invoices were paid off in the window, the latest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     totals: dict[str, list[int]] = {}
     for row in payment_store.settled_with_due(database, start=start, end=end):
         due_on = coerce.day(str(row["due_on"]), column="invoices.due_on")

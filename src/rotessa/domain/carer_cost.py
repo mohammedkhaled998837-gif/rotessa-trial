@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.care import care_movements
@@ -45,11 +45,7 @@ def carer_cost(database: Database, *, start: date, end: date) -> list[CarerCost]
     A carer with pay and no delivery is kept: that is a carer who was paid for a period
     they did not work, which is the row somebody wants to see rather than a zero to hide.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     cost: dict[str, int] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         cost[line.carer_id] = cost.get(line.carer_id, 0) + line.amount_cents

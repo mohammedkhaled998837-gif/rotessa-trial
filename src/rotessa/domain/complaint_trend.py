@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
 
@@ -61,20 +61,10 @@ class ComplaintTrend:
 
 def complaint_trend(database: Database, *, start: date, end: date) -> ComplaintTrend:
     """Complaints received month by month, with the quiet months kept."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     months: dict[date, list[int]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         months[first] = [0, 0, 0]
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     for complaint in complaint_store.between(database, start=start, end=end):
         entry = months.get(complaint.received_on.replace(day=1))
         if entry is None:

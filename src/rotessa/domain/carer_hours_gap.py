@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 
 from rotessa.clock import UTC, day_of
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, last_of_month, next_month
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -60,11 +60,7 @@ def carer_hours_gap(
     database: Database, *, start: date, end: date, zone: tzinfo = UTC
 ) -> CarerHoursGap:
     """The contracted hours against the delivered ones, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     carers = [
         (day_of(carer.created_at, zone=zone), carer.contracted_minutes_per_week)
         for carer in carer_store.list_carers(database)
@@ -82,7 +78,7 @@ def carer_hours_gap(
     month = start.replace(day=1)
     while month <= end:
         contracted = sum(
-            contract_minutes(weekly, joined, max(month, start), min(_month_end(month), end))
+            contract_minutes(weekly, joined, max(month, start), min(last_of_month(month), end))
             for joined, weekly in carers
         )
         rows.append(
@@ -92,21 +88,8 @@ def carer_hours_gap(
                 delivered_minutes=delivered.get(month, 0),
             )
         )
-        month = _next_month(month)
+        month = next_month(month)
     return CarerHoursGap(rows=tuple(rows))
-
-
-def _month_end(month: date) -> date:
-    """The last day of the month a month start belongs to."""
-    following = _next_month(month)
-    return following.fromordinal(following.toordinal() - 1)
-
-
-def _next_month(month: date) -> date:
-    """The first day of the month after the one given."""
-    if month.month == 12:
-        return date(month.year + 1, 1, 1)
-    return date(month.year, month.month + 1, 1)
 
 
 def contract_minutes(weekly: int, joined: date, start: date, end: date) -> int:
@@ -115,7 +98,7 @@ def contract_minutes(weekly: int, joined: date, start: date, end: date) -> int:
     first = max(joined, start)
     while first <= end:
         month = first.replace(day=1)
-        days = (min(end, _month_end(month)) - first).days + 1
+        days = (min(end, last_of_month(month)) - first).days + 1
         total += round(weekly * days / 7)
-        first = _next_month(month)
+        first = next_month(month)
     return total

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_views
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import net_billing
 from rotessa.store.database import Database
 
@@ -56,11 +56,7 @@ class RetentionShare:
 
 def retention_share(database: Database, *, start: date, end: date) -> RetentionShare:
     """Retention against billing, one funder at a time, the heaviest share first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     retained = {
         row.funder_reference: row.amount_cents
         for row in money_views.retention_by_funder(database, as_of=end)

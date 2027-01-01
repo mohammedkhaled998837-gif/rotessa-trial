@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
@@ -50,11 +50,7 @@ def supervision_next_due_early(
     database: Database, *, start: date, end: date
 ) -> SupervisionNextDueEarlyReport:
     """Which supervisions in the window ask for the next one too early."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         SupervisionNextDueEarly(
             supervision_id=str(row["supervision_id"]),

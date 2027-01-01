@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_due_before_issued as view_render
 from rotessa.domain import invoice_due_before_issued as due_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice due before issued report."""
-    parser = common.add_window(
-        actions,
-        "invoice-due-before-issued",
-        "which invoices fell due before they were issued",
-        handle_invoice_due_before_issued,
-    )
-    common.add_csv(parser)
-
-
 def handle_invoice_due_before_issued(ctx: CliContext, args: argparse.Namespace) -> int:
     report = due_rules.invoice_due_before_issued(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_invoice_due_before_issued(ctx: CliContext, args: argparse.Namespace) 
         else view_render.invoice_due_before_issued_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-due-before-issued",
+    "which invoices fell due before they were issued",
+    handle_invoice_due_before_issued,
+    dates="window",
+)

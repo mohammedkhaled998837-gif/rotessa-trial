@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import ComplaintState
 from rotessa.store import complaints as complaint_store
 from rotessa.store.database import Database
@@ -67,11 +67,7 @@ def complaint_outcomes(database: Database, *, start: date, end: date) -> Complai
     The window is the day the complaint arrived, so a complaint raised in March and closed
     in June belongs to March: a period's complaints are the ones it took in.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = complaint_store.between(database, start=start, end=end)
     totals: dict[str, list[int]] = {}
     closed = 0

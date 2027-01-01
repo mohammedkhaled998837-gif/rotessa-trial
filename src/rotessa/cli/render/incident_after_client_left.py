@@ -2,37 +2,14 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.incident_after_client_left import IncidentAfterClientLeftReport
 
 
-def incident_after_client_left_text(report: IncidentAfterClientLeftReport) -> str:
+def incident_after_client_left_table(report: IncidentAfterClientLeftReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every incident belongs to a client whose care is running.",
-        ["Incident", "Client", "Status", "Happened", "Kind", "Level", "State"],
-        lambda row: [
-            row.incident_id,
-            row.client_reference,
-            row.client_status,
-            row.occurred_on.isoformat(),
-            row.category,
-            row.severity,
-            row.state,
-        ],
-    )
-    return (
-        f"{body}\n  {report.incidents} of {report.recorded} incidents belong to {report.clients} "
-        "clients whose care has ended"
-    )
-
-
-def incident_after_client_left_csv(report: IncidentAfterClientLeftReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "incident_id",
             "client_reference",
             "client_status",
@@ -41,8 +18,8 @@ def incident_after_client_left_csv(report: IncidentAfterClientLeftReport) -> str
             "severity",
             "state",
         ],
-        [
-            [
+        rows=[
+            (
                 row.incident_id,
                 row.client_reference,
                 row.client_status,
@@ -50,7 +27,13 @@ def incident_after_client_left_csv(report: IncidentAfterClientLeftReport) -> str
                 row.category,
                 row.severity,
                 row.state,
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Incident", "Client", "Status", "Happened", "Kind", "Level", "State"],
+        empty="Every incident belongs to a client whose care is running.",
+        total=(
+            f"{report.incidents} of {report.recorded} incidents belong to {report.clients} "
+            "clients whose care has ended"
+        ),
     )

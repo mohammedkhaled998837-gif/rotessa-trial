@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
 
@@ -31,20 +31,10 @@ def supervision_trend(database: Database, *, start: date, end: date) -> list[Sup
     A month with no conversation is the month a review asks about, so it keeps its row:
     a trend that drops the empty months cannot show a gap at all.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     held: dict[date, set[str]] = {}
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         held[first] = set()
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     counts: dict[date, int] = dict.fromkeys(held, 0)
     for supervision in supervision_store.between(database, start=start, end=end):
         month = supervision.held_on.replace(day=1)

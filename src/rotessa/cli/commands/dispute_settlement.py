@@ -10,17 +10,6 @@ from rotessa.cli.render import dispute_settlement as view_render
 from rotessa.domain import dispute_settlement as settlement_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the dispute settlement report."""
-    parser = common.add_window(
-        actions,
-        "dispute-settlement",
-        "how long funders held money in queries, and what each month released",
-        handle_dispute_settlement,
-    )
-    common.add_csv(parser)
-
-
 def handle_dispute_settlement(ctx: CliContext, args: argparse.Namespace) -> int:
     report = settlement_rules.dispute_settlement(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_dispute_settlement(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.dispute_settlement_text(report),
     )
     return 0
+
+
+register = common.report(
+    "dispute-settlement",
+    "how long funders held money in queries, and what each month released",
+    handle_dispute_settlement,
+    dates="window",
+)

@@ -51,13 +51,23 @@ def unavailable_reason(database: Database, *, carer_id: str, day_on: date) -> st
     entries = carer_store.unavailable_between(
         database, start=day_on, end=day_on, carer_ids=[carer_id]
     ).get(carer_id, [])
+    note = (
+        None
+        if entries
+        else dict(carer_store.patterns_for(database, carer_id)).get(day_on.weekday())
+    )
+    return day_off_reason(entries, day_on.weekday(), note)
+
+
+def day_off_reason(
+    entries: list[tuple[date, date, str]], weekday: int, note: str | None
+) -> str | None:
     if entries:
         return f"unavailable: {entries[0][2]}"
-    for weekday, note in carer_store.patterns_for(database, carer_id):
-        if weekday == day_on.weekday():
-            phrase = f"never works {WEEKDAY_NAMES[weekday]}s"
-            return phrase + (f": {note}" if note else "")
-    return None
+    if note is None:
+        return None
+    phrase = f"never works {WEEKDAY_NAMES[weekday]}s"
+    return phrase + (f": {note}" if note else "")
 
 
 def refuse_unavailable_carer(database: Database, carer: Carer, *, day_on: date) -> None:

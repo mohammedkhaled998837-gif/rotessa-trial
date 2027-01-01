@@ -10,17 +10,6 @@ from rotessa.cli.render import client_no_plan as view_render
 from rotessa.domain import client_no_plan as plan_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the client no plan report."""
-    parser = common.add_window(
-        actions,
-        "client-no-plan",
-        "which active clients have no care plan",
-        handle_client_no_plan,
-    )
-    common.add_csv(parser)
-
-
 def handle_client_no_plan(ctx: CliContext, args: argparse.Namespace) -> int:
     report = plan_rules.client_no_plan(ctx.database, as_of=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_client_no_plan(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.client_no_plan_text(report),
     )
     return 0
+
+
+register = common.report(
+    "client-no-plan",
+    "which active clients have no care plan",
+    handle_client_no_plan,
+    dates="window",
+)

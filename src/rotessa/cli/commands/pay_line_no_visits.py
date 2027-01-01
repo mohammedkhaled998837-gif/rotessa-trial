@@ -10,17 +10,6 @@ from rotessa.cli.render import pay_line_no_visits as view_render
 from rotessa.domain import pay_line_no_visits as visits_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay line no visits report."""
-    parser = common.add_window(
-        actions,
-        "pay-line-no-visits",
-        "which live pay lines pay money for no visits",
-        handle_pay_line_no_visits,
-    )
-    common.add_csv(parser)
-
-
 def handle_pay_line_no_visits(ctx: CliContext, args: argparse.Namespace) -> int:
     report = visits_rules.pay_line_no_visits(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_pay_line_no_visits(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.pay_line_no_visits_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-line-no-visits",
+    "which live pay lines pay money for no visits",
+    handle_pay_line_no_visits,
+    dates="window",
+)

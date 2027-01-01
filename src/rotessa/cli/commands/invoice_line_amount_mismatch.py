@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_line_amount_mismatch as view_render
 from rotessa.domain import invoice_line_amount_mismatch as line_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice line amount mismatch report."""
-    parser = common.add_window(
-        actions,
-        "invoice-line-amount-mismatch",
-        "which invoice lines are not their minutes at their own rate",
-        handle_invoice_line_amount_mismatch,
-    )
-    common.add_csv(parser)
-
-
 def handle_invoice_line_amount_mismatch(ctx: CliContext, args: argparse.Namespace) -> int:
     report = line_rules.invoice_line_amount_mismatch(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -43,3 +32,11 @@ def handle_invoice_line_amount_mismatch(ctx: CliContext, args: argparse.Namespac
         else view_render.invoice_line_amount_mismatch_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-line-amount-mismatch",
+    "which invoice lines are not their minutes at their own rate",
+    handle_invoice_line_amount_mismatch,
+    dates="window",
+)

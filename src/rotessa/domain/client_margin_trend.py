@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing_reports
 from rotessa.store import care as care_store
 from rotessa.store import parties as party_store
@@ -63,11 +63,7 @@ class ClientMarginTrend:
 
 def client_margin_trend(database: Database, *, start: date, end: date) -> ClientMarginTrend:
     """Each client's margin in each month of the window, the worst margin first in each."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     billed: dict[tuple[date, str], int] = {}
     for month, client, _minutes, amount in billing_reports.billed_lines_by_client_month(
         database, start=start, end=end

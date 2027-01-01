@@ -2,43 +2,28 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.visit_no_task import VisitNoTask
 
 
-def visit_no_task_text(report: VisitNoTask) -> str:
+def visit_no_task_table(report: VisitNoTask) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "Every rostered visit says what the carer is there to do.",
-        ["Visit", "Client", "Day", "State", "Minutes"],
-        lambda row: [
-            row.visit_id,
-            row.client_reference,
-            row.visit_date.isoformat(),
-            row.state,
-            str(row.minutes),
-        ],
-    )
-    return (
-        f"{body}\n  {report.visits} of {report.rostered} rostered visits say nothing about what "
-        f"the carer is there to do, {report.minutes} minutes"
-    )
-
-
-def visit_no_task_csv(report: VisitNoTask) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["visit_id", "client_reference", "visit_date", "state", "minutes"],
-        [
-            [
+    return ReportTable(
+        fields=["visit_id", "client_reference", "visit_date", "state", "minutes"],
+        rows=[
+            (
                 row.visit_id,
                 row.client_reference,
                 row.visit_date.isoformat(),
                 row.state,
-                str(row.minutes),
-            ]
+                row.minutes,
+            )
             for row in report.rows
         ],
+        headings=["Visit", "Client", "Day", "State", "Minutes"],
+        empty="Every rostered visit says what the carer is there to do.",
+        total=(
+            f"{report.visits} of {report.rostered} rostered visits say nothing about what "
+            f"the carer is there to do, {report.minutes} minutes"
+        ),
     )

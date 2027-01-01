@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
 from rotessa.store.database import Database
@@ -53,11 +53,7 @@ def supervision_no_supervisor(
     database: Database, *, start: date, end: date
 ) -> SupervisionNoSupervisor:
     """Which supervisions held in the window name no supervisor."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     held = 0
     rows: list[SupervisionWithoutSupervisor] = []
     for session in supervision_store.between(database, start=start, end=end):

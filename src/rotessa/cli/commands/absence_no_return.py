@@ -27,18 +27,5 @@ def handle_absence_no_return(ctx: CliContext, args: argparse.Namespace) -> int:
     report = return_rules.absence_no_return(
         ctx.database, start=args.start, end=args.end, as_of=as_of
     )
-    ctx.emit(
-        [
-            {
-                "carer_reference": row.carer_reference,
-                "kind": row.kind,
-                "ended_on": row.ended_on.isoformat(),
-                "days_since": row.days_since,
-            }
-            for row in report.rows
-        ],
-        view_render.absence_no_return_csv(report)
-        if args.csv
-        else view_render.absence_no_return_text(report),
-    )
+    common.emit_table(ctx, args, view_render.absence_no_return_table(report))
     return 0

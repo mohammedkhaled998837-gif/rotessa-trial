@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 
 from rotessa.clock import UTC
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import parties as party_store
@@ -43,11 +43,7 @@ def early_starts(
     database: Database, *, start: date, end: date, zone: tzinfo = UTC
 ) -> list[EarlyStart]:
     """The visits in the window that began before their booked window opened."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits = visit_store.between(database, start=start, end=end)
     references: dict[str, str] = {}
     rows: list[EarlyStart] = []

@@ -10,17 +10,6 @@ from rotessa.cli.render import invoice_after_contract as view_render
 from rotessa.domain import invoice_after_contract as after_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the invoice past a contract end report."""
-    parser = common.add_window(
-        actions,
-        "invoice-after-contract",
-        "invoices whose period runs past the day their contract ended",
-        handle_invoice_after_contract,
-    )
-    common.add_csv(parser)
-
-
 def handle_invoice_after_contract(ctx: CliContext, args: argparse.Namespace) -> int:
     report = after_rules.invoices_after_contract(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -44,3 +33,11 @@ def handle_invoice_after_contract(ctx: CliContext, args: argparse.Namespace) -> 
         else view_render.invoice_after_contract_text(report),
     )
     return 0
+
+
+register = common.report(
+    "invoice-after-contract",
+    "invoices whose period runs past the day their contract ended",
+    handle_invoice_after_contract,
+    dates="window",
+)

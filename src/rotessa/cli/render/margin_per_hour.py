@@ -2,32 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money, signed_hours
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money, signed_hours
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.margin_per_hour import MarginPerHour
 
 
-def margin_per_hour_text(report: MarginPerHour) -> str:
+def margin_per_hour_table(report: MarginPerHour) -> ReportTable:
     """Each month's revenue, pay, hours and what an hour left."""
-    body = listing(
-        report.months,
-        "No months in the window.",
-        ["Month", "Revenue", "Pay", "Hours", "An hour"],
-        lambda month: [
-            month.month_start.isoformat()[:7],
-            money(month.revenue_cents),
-            money(month.cost_cents),
-            signed_hours(month.delivered_minutes),
-            "-" if month.delivered_minutes == 0 else money(month.margin_per_hour_cents),
-        ],
-    )
-    return f"{body}\n  {money(report.margin_per_hour_cents)} an hour across the window"
-
-
-def margin_per_hour_csv(report: MarginPerHour) -> str:
-    """The same rows as a file, one month each."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "month",
             "revenue_cents",
             "cost_cents",
@@ -35,14 +18,27 @@ def margin_per_hour_csv(report: MarginPerHour) -> str:
             "delivered_minutes",
             "margin_per_hour_cents",
         ],
-        [
+        rows=[
+            (
+                month.month_start.isoformat()[:7],
+                month.revenue_cents,
+                month.cost_cents,
+                month.margin_cents,
+                month.delivered_minutes,
+                month.margin_per_hour_cents,
+            )
+            for month in report.months
+        ],
+        headings=["Month", "Revenue", "Pay", "Hours", "An hour"],
+        empty="No months in the window.",
+        total=(f"{money(report.margin_per_hour_cents)} an hour across the window"),
+        display_rows=[
             [
                 month.month_start.isoformat()[:7],
-                str(month.revenue_cents),
-                str(month.cost_cents),
-                str(month.margin_cents),
-                str(month.delivered_minutes),
-                str(month.margin_per_hour_cents),
+                money(month.revenue_cents),
+                money(month.cost_cents),
+                signed_hours(month.delivered_minutes),
+                "-" if month.delivered_minutes == 0 else money(month.margin_per_hour_cents),
             ]
             for month in report.months
         ],

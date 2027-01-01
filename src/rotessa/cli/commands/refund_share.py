@@ -10,14 +10,6 @@ from rotessa.cli.render import refund_share as view_render
 from rotessa.domain import refund_share as share_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refund share report."""
-    parser = common.add_window(
-        actions, "refund-share", "how much of the money that came in went back out", handle_refund
-    )
-    common.add_csv(parser)
-
-
 def handle_refund(ctx: CliContext, args: argparse.Namespace) -> int:
     report = share_rules.refund_share(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -34,3 +26,11 @@ def handle_refund(ctx: CliContext, args: argparse.Namespace) -> int:
         view_render.refund_share_csv(report) if args.csv else view_render.refund_share_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refund-share",
+    "how much of the money that came in went back out",
+    handle_refund,
+    dates="window",
+)

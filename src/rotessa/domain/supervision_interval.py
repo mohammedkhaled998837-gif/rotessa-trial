@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import CarerStatus
 from rotessa.store import carers as carer_store
 from rotessa.store import supervisions as supervision_store
@@ -54,11 +54,7 @@ class IntervalReport:
 
 def supervision_interval(database: Database, *, start: date, end: date) -> IntervalReport:
     """Every active carer's supervision interval in the window, longest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     held: dict[str, list[date]] = {}
     for supervision in supervision_store.between(database, start=start, end=end):
         held.setdefault(supervision.carer_id, []).append(supervision.held_on)

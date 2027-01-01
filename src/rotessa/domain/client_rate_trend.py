@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
 
@@ -49,11 +49,7 @@ class ClientRateTrend:
 
 def client_rate_trend(database: Database, *, start: date, end: date) -> ClientRateTrend:
     """What each client was billed an hour in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         ClientRateMonth(
             client_reference=client, month_start=month, minutes=minutes, billed_cents=amount

@@ -2,42 +2,38 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, percent
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import percent
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.refusal_trend import RefusalTrend
 
 
-def refusal_trend_text(report: RefusalTrend) -> str:
+def refusal_trend_table(report: RefusalTrend) -> ReportTable:
     """Each month's doses and the ones refused."""
-    body = listing(
-        report.rows,
-        "No dose was recorded in the window.",
-        ["Month", "Doses", "Refused", "Withheld", "Share"],
-        lambda row: [
-            row.month_start.isoformat()[:7],
-            str(row.doses),
-            str(row.refused),
-            str(row.withheld),
-            percent(row.refused_bp),
+    return ReportTable(
+        fields=["month", "doses", "refused", "withheld", "refused_bp"],
+        rows=[
+            (
+                row.month_start.isoformat()[:7],
+                row.doses,
+                row.refused,
+                row.withheld,
+                row.refused_bp,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.refused} refusals out of {report.doses} doses, "
-        f"{percent(report.refused_bp)} across the window"
-    )
-
-
-def refusal_trend_csv(report: RefusalTrend) -> str:
-    """The same rows as a file, one month each."""
-    return csv_text(
-        ["month", "doses", "refused", "withheld", "refused_bp"],
-        [
+        headings=["Month", "Doses", "Refused", "Withheld", "Share"],
+        empty="No dose was recorded in the window.",
+        total=(
+            f"{report.refused} refusals out of {report.doses} doses, "
+            f"{percent(report.refused_bp)} across the window"
+        ),
+        display_rows=[
             [
                 row.month_start.isoformat()[:7],
                 str(row.doses),
                 str(row.refused),
                 str(row.withheld),
-                str(row.refused_bp),
+                percent(row.refused_bp),
             ]
             for row in report.rows
         ],

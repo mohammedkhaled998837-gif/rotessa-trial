@@ -10,17 +10,6 @@ from rotessa.cli.render import instalment_due_before_issue as view_render
 from rotessa.domain import instalment_due_before_issue as instalment_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the instalment due before issue report."""
-    parser = common.add_window(
-        actions,
-        "instalment-due-before-issue",
-        "which instalments fall due before their invoice was issued",
-        handle_instalment_due_before_issue,
-    )
-    common.add_csv(parser)
-
-
 def handle_instalment_due_before_issue(ctx: CliContext, args: argparse.Namespace) -> int:
     report = instalment_rules.instalment_due_before_issue(
         ctx.database, start=args.start, end=args.end
@@ -44,3 +33,11 @@ def handle_instalment_due_before_issue(ctx: CliContext, args: argparse.Namespace
         else view_render.instalment_due_before_issue_text(report),
     )
     return 0
+
+
+register = common.report(
+    "instalment-due-before-issue",
+    "which instalments fall due before their invoice was issued",
+    handle_instalment_due_before_issue,
+    dates="window",
+)

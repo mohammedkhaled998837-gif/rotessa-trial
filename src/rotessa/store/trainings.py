@@ -140,3 +140,14 @@ def completed_during_an_absence(database: Database, *, start: date, end: date) -
         "ORDER BY t.completed_on, c.reference",
         (store_day(start), store_day(end)),
     )
+
+
+def latest_for_course(database: Database, course: TrainingCourse) -> dict[str, Training]:
+    """Most recent completion of one course for each carer."""
+    rows = database.query_all(
+        f"SELECT {_COLUMNS} FROM (SELECT *, row_number() OVER "
+        "(PARTITION BY carer_id ORDER BY completed_on DESC) AS position "
+        "FROM trainings WHERE course = ?) WHERE position = 1",
+        (str(course),),
+    )
+    return {str(row["carer_id"]): to_record(row) for row in rows}

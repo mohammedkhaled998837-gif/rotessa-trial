@@ -2,36 +2,15 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.overlaps import Overlaps
 
 
-def overlaps_text(report: Overlaps) -> str:
+def overlaps_table(report: Overlaps) -> ReportTable:
     """Each clash, the two visits in it and what the shared minutes cost."""
-    body = listing(
-        report.rows,
-        "No carer is booked on two visits at once.",
-        ["Carer", "Day", "First", "Second", "Minutes", "Pay"],
-        lambda row: [
-            f"{row.carer_name} ({row.carer_reference})",
-            row.day.isoformat(),
-            f"{row.first_client} {row.first_window}",
-            f"{row.second_client} {row.second_window}",
-            str(row.minutes),
-            money(row.pay_cents),
-        ],
-    )
-    return (
-        f"{body}\n  {report.minutes} minutes double-booked over {len(report.rows)} pairs "
-        f"across {report.carers} carers, {money(report.pay_cents)} of pay"
-    )
-
-
-def overlaps_csv(report: Overlaps) -> str:
-    """The same rows as a file, one pair each."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "carer_reference",
             "carer_name",
             "day",
@@ -42,8 +21,8 @@ def overlaps_csv(report: Overlaps) -> str:
             "minutes",
             "pay_cents",
         ],
-        [
-            [
+        rows=[
+            (
                 row.carer_reference,
                 row.carer_name,
                 row.day.isoformat(),
@@ -51,8 +30,25 @@ def overlaps_csv(report: Overlaps) -> str:
                 row.first_window,
                 row.second_client,
                 row.second_window,
+                row.minutes,
+                row.pay_cents,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Day", "First", "Second", "Minutes", "Pay"],
+        empty="No carer is booked on two visits at once.",
+        total=(
+            f"{report.minutes} minutes double-booked over {len(report.rows)} pairs "
+            f"across {report.carers} carers, {money(report.pay_cents)} of pay"
+        ),
+        display_rows=[
+            [
+                f"{row.carer_name} ({row.carer_reference})",
+                row.day.isoformat(),
+                f"{row.first_client} {row.first_window}",
+                f"{row.second_client} {row.second_window}",
                 str(row.minutes),
-                str(row.pay_cents),
+                money(row.pay_cents),
             ]
             for row in report.rows
         ],

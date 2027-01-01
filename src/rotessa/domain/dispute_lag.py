@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import median
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import disputes as dispute_store
 from rotessa.store.database import Database
@@ -70,11 +70,7 @@ class DisputeLag:
 
 def dispute_lag(database: Database, *, start: date, end: date) -> DisputeLag:
     """How long each dispute settled in the window was open."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     numbers: dict[str, str] = {}
     rows: list[SettledDispute] = []
     for dispute in dispute_store.settled_between(database, start=start, end=end):

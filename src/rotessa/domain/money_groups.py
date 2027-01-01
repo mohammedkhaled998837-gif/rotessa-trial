@@ -18,7 +18,7 @@ from datetime import date
 from rotessa.domain import cash as cash_rules
 from rotessa.domain import collection_reports
 from rotessa.domain import refunds as refund_rules
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start
 from rotessa.store import billing_reports
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
@@ -131,15 +131,11 @@ class MonthTotal:
     amount_cents: int
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
 def group_by_month(pairs: Iterable[tuple[date, int]]) -> list[MonthTotal]:
     """Add amounts up by the month they happened in, oldest first."""
     totals: dict[date, list[int]] = {}
     for day_on, amount in pairs:
-        entry = totals.setdefault(_month_start(day_on), [0, 0])
+        entry = totals.setdefault(month_start(day_on), [0, 0])
         entry[0] += 1
         entry[1] += amount
     return [
@@ -162,11 +158,7 @@ def dso_by_month(
     database: Database, *, start: date, end: date, funder_reference: str | None = None
 ) -> list[MonthDays]:
     """Time to pay, grouped by the month of settlement."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     months: dict[date, list[int]] = {}
     for row in payment_store.settled_between(database, start=start, end=end):
         if funder_reference and row["funder"] != funder_reference.strip().upper():
@@ -211,11 +203,7 @@ class ClientMinutes:
 
 def unfunded_lines(database: Database, *, start: date, end: date) -> list[UnfundedLine]:
     """Read the same signed minutes for client, funder, value and coverage reports."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     return [
         UnfundedLine(
             client_reference=row["client_reference"],

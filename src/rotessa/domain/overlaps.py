@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
@@ -71,11 +71,7 @@ class Overlaps:
 
 def overlaps(database: Database, *, start: date, end: date) -> Overlaps:
     """Every pair of visits one carer was booked on at the same time."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     by_day: dict[tuple[str, date], list[Visit]] = {}
     for visit in visit_store.between(database, start=start, end=end, states=EXPECTED_STATES):
         if visit.carer_id is None:

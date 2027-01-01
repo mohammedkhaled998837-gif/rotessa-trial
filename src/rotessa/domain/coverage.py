@@ -22,22 +22,25 @@ from rotessa.domain.base import Clock, RuleError, journal
 from rotessa.domain.carers import WEEKDAY_NAMES
 from rotessa.domain.continuity import travel_conflict, travel_gap, usual_carer
 from rotessa.domain.coverage_guards import (
+    day_off_reason,
     refuse_contracted_hours,
     refuse_unassignable_client,
     refuse_unavailable_carer,
-    unavailable_reason,
 )
-from rotessa.domain.credentials import blocking_issue
+from rotessa.domain.credentials import blocking_issue, clearance_issue
 from rotessa.domain.parties import require_carer
 from rotessa.domain.pauses import covering as pause_covering
 from rotessa.domain.risks import required_skill as risk_skill
 from rotessa.domain.timeframe import Window, week_bounds
+from rotessa.domain.training import course_for, course_issue
 from rotessa.domain.training import requirement as training_requirement
 from rotessa.errors import ConflictError
 from rotessa.specs.enums import CarerStatus, VisitState
 from rotessa.specs.transitions import VISIT_MOVES, require_transition
 from rotessa.store import carers as carer_store
+from rotessa.store import credentials as credential_store
 from rotessa.store import parties as party_store
+from rotessa.store import trainings as training_store
 from rotessa.store import visits as visit_store
 from rotessa.store.coerce import store_instant
 from rotessa.store.database import Database
@@ -99,7 +102,12 @@ def _carer_busy(
     The visit being placed is excluded: a visit can be re-covered, and a visit
     cannot be in its own way.
     """
-    for existing in visit_store.carer_day(database, carer_id=carer_id, day_on=day_on):
+    diary = visit_store.carer_day(database, carer_id=carer_id, day_on=day_on)
+    return _overlaps(diary, window, exclude_visit_id)
+
+
+def _overlaps(diary: list[Visit], window: Window, exclude_visit_id: str | None) -> bool:
+    for existing in diary:
         if existing.id == exclude_visit_id:
             continue
         if _window(existing).overlaps(window):
@@ -132,30 +140,38 @@ def candidates(database: Database, visit: Visit) -> tuple[list[Candidate], list[
                 "paused",
             )
         ]
+    day = visit.visit_date
+    skilled = (
+        set(carer_store.carers_with_skill(database, needed, exact=True))
+        if needed is not None
+        else set()
+    )
+    course = course_for(needed)
+    trained = training_store.latest_for_course(database, course) if course is not None else {}
+    credentials = credential_store.latest_by_carer(database)
+    leave = carer_store.unavailable_between(database, start=day, end=day)
+    patterns = carer_store.pattern_notes(database, day.weekday())
+    diaries = visit_store.diaries_on(database, day)
     for carer in carer_store.list_carers(database, status=CarerStatus.ACTIVE):
-        skills = set(carer_store.skills_for(database, carer.id))
-        if needed is not None and needed not in skills:
+        if needed is not None and carer.id not in skilled:
             refused.append(Refusal(carer.reference, f"lacks the skill {needed}", "skill"))
             continue
-        unproven = training_requirement(database, carer, needed, on=visit.visit_date)
-        if unproven is not None:
-            refused.append(Refusal(carer.reference, unproven, "training"))
-            continue
-        lapse = blocking_issue(database, carer, visit.visit_date)
+        if course is not None:
+            unproven = course_issue(course, trained.get(carer.id), day)
+            if unproven is not None:
+                refused.append(Refusal(carer.reference, unproven, "training"))
+                continue
+        lapse = clearance_issue(credentials.get(carer.id, {}), day)
         if lapse is not None:
             refused.append(Refusal(carer.reference, lapse, "clearance"))
             continue
-        leave_reason = unavailable_reason(database, carer_id=carer.id, day_on=visit.visit_date)
+        leave_reason = day_off_reason(
+            leave.get(carer.id, []), day.weekday(), patterns.get(carer.id)
+        )
         if leave_reason is not None:
             refused.append(Refusal(carer.reference, leave_reason, "leave"))
             continue
-        if _carer_busy(
-            database,
-            carer_id=carer.id,
-            day_on=visit.visit_date,
-            window=window,
-            exclude_visit_id=visit.id,
-        ):
+        if _overlaps(diaries.get(carer.id, []), window, visit.id):
             refused.append(
                 Refusal(carer.reference, "already booked in an overlapping visit", "busy")
             )

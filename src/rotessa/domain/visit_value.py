@@ -20,9 +20,9 @@ from datetime import date
 
 from rotessa.domain.day_rates import DayRates
 from rotessa.domain.funding import charge_for
+from rotessa.domain.timeframe import check_window
 from rotessa.domain.unfunded_cost import unfunded_minutes
 from rotessa.domain.visit_lengths import BANDS, band_of
-from rotessa.errors import InputError
 from rotessa.specs.enums import VisitState
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -69,11 +69,7 @@ class VisitValueReport:
 
 def visit_value(database: Database, *, start: date, end: date) -> VisitValueReport:
     """What the completed visits in the window were worth, band by band."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[int]] = {label: [0, 0, 0, 0] for label, _, _ in BANDS}
     rates = DayRates(database)
     for visit in visit_store.between(

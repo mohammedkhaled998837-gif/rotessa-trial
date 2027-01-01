@@ -10,17 +10,6 @@ from rotessa.cli.render import absence_no_reason as view_render
 from rotessa.domain import absence_no_reason as reason_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the absence no reason report."""
-    parser = common.add_window(
-        actions,
-        "absence-no-reason",
-        "which absences carry no reason",
-        handle_absence_no_reason,
-    )
-    common.add_csv(parser)
-
-
 def handle_absence_no_reason(ctx: CliContext, args: argparse.Namespace) -> int:
     report = reason_rules.absence_no_reason(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_absence_no_reason(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.absence_no_reason_text(report),
     )
     return 0
+
+
+register = common.report(
+    "absence-no-reason",
+    "which absences carry no reason",
+    handle_absence_no_reason,
+    dates="window",
+)

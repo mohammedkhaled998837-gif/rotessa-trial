@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.store import billing_reports
 from rotessa.store.database import Database
@@ -57,11 +57,7 @@ def unfunded_minutes(database: Database, *, start: date, end: date) -> int:
 
 def unfunded_cost(database: Database, *, start: date, end: date) -> UnfundedCostReport:
     """The minutes beyond each cap in the window, priced at the funder's rate."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     amounts: dict[tuple[str, str], list[int]] = {}
     invoices: dict[tuple[str, str], set[str]] = {}
     for row in billing_reports.unfunded_by_care(database, start=start, end=end):

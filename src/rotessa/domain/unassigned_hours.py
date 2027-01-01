@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
 from rotessa.store.records import Visit
@@ -54,41 +54,20 @@ class UnassignedHours:
         return sum(month.minutes for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def unassigned_hours(database: Database, *, start: date, end: date) -> UnassignedHours:
     """How many hours each month of the window had nobody booked for."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     open_visits: Sequence[Visit] = visit_store.unassigned_between(database, start=start, end=end)
     all_visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
 
     months: list[UnassignedMonth] = []
-    for month in _span(start, end):
+    for month in month_starts(start, end):
         nobody = [
             visit
             for visit in open_visits
-            if _month_start(visit.visit_date) == month and visit.carer_id is None
+            if month_start(visit.visit_date) == month and visit.carer_id is None
         ]
-        due = [visit for visit in all_visits if _month_start(visit.visit_date) == month]
+        due = [visit for visit in all_visits if month_start(visit.visit_date) == month]
         months.append(
             UnassignedMonth(
                 month_start=month,

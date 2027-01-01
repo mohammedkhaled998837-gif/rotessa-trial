@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -61,11 +61,7 @@ class PayRateTrend:
 
 def pay_rate_trend(database: Database, *, start: date, end: date) -> PayRateTrend:
     """The pay rate month by month, including dated withdrawals."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[date, list[int]] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         entry = counted.setdefault(line.day_on.replace(day=1), [0, 0, 0])
@@ -73,8 +69,7 @@ def pay_rate_trend(database: Database, *, start: date, end: date) -> PayRateTren
         entry[1] += line.minutes
         entry[2] += line.amount_cents
     months: list[RateMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         lines, minutes, amount = counted.get(first, [0, 0, 0])
         months.append(
             RateMonth(
@@ -83,10 +78,5 @@ def pay_rate_trend(database: Database, *, start: date, end: date) -> PayRateTren
                 minutes=minutes,
                 amount_cents=amount,
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return PayRateTrend(months=tuple(months))

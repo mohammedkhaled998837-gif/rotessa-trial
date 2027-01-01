@@ -10,17 +10,6 @@ from rotessa.cli.render import complaint_acknowledged_after_close as view_render
 from rotessa.domain import complaint_acknowledged_after_close as complaint_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the complaint acknowledged after close report."""
-    parser = common.add_window(
-        actions,
-        "complaint-acknowledged-after-close",
-        "which complaints were acknowledged after they closed",
-        handle_complaint_acknowledged_after_close,
-    )
-    common.add_csv(parser)
-
-
 def handle_complaint_acknowledged_after_close(ctx: CliContext, args: argparse.Namespace) -> int:
     report = complaint_rules.complaint_acknowledged_after_close(
         ctx.database, start=args.start, end=args.end
@@ -43,3 +32,11 @@ def handle_complaint_acknowledged_after_close(ctx: CliContext, args: argparse.Na
         else view_render.complaint_acknowledged_after_close_text(report),
     )
     return 0
+
+
+register = common.report(
+    "complaint-acknowledged-after-close",
+    "which complaints were acknowledged after they closed",
+    handle_complaint_acknowledged_after_close,
+    dates="window",
+)

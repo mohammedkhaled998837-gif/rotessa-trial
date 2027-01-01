@@ -205,3 +205,31 @@ def without_notes(database: Database, start: date, end: date) -> list[Row]:
         "ORDER BY v.visit_date, v.window_start_minute",
         (start.isoformat(), end.isoformat()),
     )
+
+
+def cover_by_client(database: Database, *, start: date, end: date) -> list[Row]:
+    return database.query_all(
+        "SELECT c.reference AS client_reference, "
+        "  count(v.id) AS scheduled, "
+        "  sum(CASE WHEN v.carer_id IS NOT NULL THEN 1 ELSE 0 END) AS covered, "
+        "  sum(CASE WHEN v.state = 'completed' THEN 1 ELSE 0 END) AS completed, "
+        "  sum(CASE WHEN v.state = 'missed' THEN 1 ELSE 0 END) AS missed "
+        "FROM visits v JOIN clients c ON c.id = v.client_id "
+        "WHERE v.visit_date BETWEEN ? AND ? AND v.state <> 'cancelled' "
+        "GROUP BY c.reference ORDER BY c.reference",
+        (start.isoformat(), end.isoformat()),
+    )
+
+
+def started_visits(database: Database, *, start: date, end: date) -> list[Row]:
+    return database.query_all(
+        "SELECT v.id, c.reference AS client_reference, "
+        "  ca.reference AS carer_reference, v.visit_date, v.window_start_minute, "
+        "  v.window_end_minute, v.started_at "
+        "FROM visits v JOIN clients c ON c.id = v.client_id "
+        "  LEFT JOIN carers ca ON ca.id = v.carer_id "
+        "WHERE v.visit_date BETWEEN ? AND ? AND v.started_at IS NOT NULL "
+        "  AND v.state NOT IN ('missed', 'cancelled') "
+        "ORDER BY v.visit_date, v.window_start_minute",
+        (start.isoformat(), end.isoformat()),
+    )

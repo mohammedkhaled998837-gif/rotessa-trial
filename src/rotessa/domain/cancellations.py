@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as party_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -64,11 +64,7 @@ class CancellationSummary:
 
 def cancellations(database: Database, *, start: date, end: date) -> list[CancelledVisit]:
     """Every visit cancelled in the window, by the day it was meant to happen."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows: list[CancelledVisit] = []
     for visit in visit_store.cancelled_between(database, start=start, end=end):
         client = party_store.get_client(database, visit.client_id)

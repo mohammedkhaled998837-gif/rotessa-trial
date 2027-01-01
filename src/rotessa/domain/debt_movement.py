@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, next_month
 from rotessa.store import ledger
 from rotessa.store.database import Database
 
@@ -43,16 +43,6 @@ class DebtMonth:
         )
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _next_month(day: date) -> date:
-    if day.month == 12:
-        return date(day.year + 1, 1, 1)
-    return date(day.year, day.month + 1, 1)
-
-
 def debt_movement(
     database: Database,
     *,
@@ -66,13 +56,9 @@ def debt_movement(
     reconciliation is a month somebody has to explain, and the closing figure has
     to survive it unchanged.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     wanted = funder_reference.strip().upper() if funder_reference else None
-    first = _month_start(start)
+    first = month_start(start)
     rows = ledger.movements_between(database, start=start, end=end, funder_reference=wanted)
     by_month = {str(row["month"]): row for row in rows}
     opening = ledger.balance_before(database, day=start, funder_reference=wanted)
@@ -96,7 +82,7 @@ def debt_movement(
         )
         months.append(entry)
         opening = entry.closing_cents
-        month = _next_month(month)
+        month = next_month(month)
     return months
 
 

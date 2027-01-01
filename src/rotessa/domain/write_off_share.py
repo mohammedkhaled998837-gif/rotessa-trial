@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_views
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import billing as billing_store
 from rotessa.store.database import Database
 
@@ -55,11 +55,7 @@ class WriteOffShare:
 
 def write_off_share(database: Database, *, start: date, end: date) -> WriteOffShare:
     """The money given up on, month by month, against that month's billing."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     written = {
         row.month_start: (row.lines, row.amount_cents)
         for row in money_views.write_offs_by_month(database, start=start, end=end)
@@ -72,8 +68,7 @@ def write_off_share(database: Database, *, start: date, end: date) -> WriteOffSh
         key = date(int(year), int(number), 1)
         billed[key] = billed.get(key, 0) + amount
     months: list[WriteOffMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         count, amount = written.get(first, (0, 0))
         months.append(
             WriteOffMonth(
@@ -82,10 +77,5 @@ def write_off_share(database: Database, *, start: date, end: date) -> WriteOffSh
                 written_off_cents=amount,
                 billed_cents=billed.get(first, 0),
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return WriteOffShare(months=tuple(months))

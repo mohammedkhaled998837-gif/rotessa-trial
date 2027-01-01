@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, next_month
 from rotessa.store import plans as plan_store
 from rotessa.store.database import Database
 
@@ -33,12 +33,6 @@ class ClientMonth:
         return self.opening + self.started - self.ended
 
 
-def _next_month(day: date) -> date:
-    if day.month == 12:
-        return date(day.year + 1, 1, 1)
-    return date(day.year, day.month + 1, 1)
-
-
 def client_movement(database: Database, *, start: date, end: date) -> list[ClientMonth]:
     """Every month in the window, rolled forward from the care plans' own dates.
 
@@ -50,16 +44,12 @@ def client_movement(database: Database, *, start: date, end: date) -> list[Clien
     Months with nothing in them are kept: a month that disappears from a roll-forward
     is a month somebody has to explain, and the closing figure has to survive it.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     spans = plan_store.plan_spans(database)
     months: list[ClientMonth] = []
     first = start.replace(day=1)
     while first <= end:
-        month_end = _next_month(first) - timedelta(days=1)
+        month_end = next_month(first) - timedelta(days=1)
         before = first - timedelta(days=1)
         opening = sum(
             1
@@ -71,5 +61,5 @@ def client_movement(database: Database, *, start: date, end: date) -> list[Clien
             1 for _, _, ends_on in spans if ends_on is not None and first <= ends_on <= month_end
         )
         months.append(ClientMonth(month_start=first, opening=opening, started=started, ended=ended))
-        first = _next_month(first)
+        first = next_month(first)
     return months

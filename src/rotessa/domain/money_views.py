@@ -16,30 +16,12 @@ from rotessa.domain import cash as cash_rules
 from rotessa.domain import collection_reports, money_groups, money_reports
 from rotessa.domain import instalments as instalment_rules
 from rotessa.domain import refunds as refund_rules
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, next_month
 from rotessa.store import credits as credit_store
 from rotessa.store import ledger
 from rotessa.store import payments as payment_store
 from rotessa.store import retention as retention_store
 from rotessa.store.database import Database
-
-
-def _check_window(start: date, end: date) -> None:
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
-
-
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _next_month(day: date) -> date:
-    if day.month == 12:
-        return date(day.year + 1, 1, 1)
-    return date(day.year, day.month + 1, 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,12 +46,12 @@ def cash_by_month(database: Database, *, start: date, end: date) -> list[CashMon
     view counts, read from the same stores, so the two cannot disagree about a month
     they both cover; only the buckets differ.
     """
-    _check_window(start, end)
+    check_window(start, end)
     months: dict[date, list[int]] = {}
-    first = _month_start(start)
+    first = month_start(start)
     while first <= end:
         months[first] = [0, 0, 0]
-        first = _next_month(first)
+        first = next_month(first)
     for row in ledger.movements_between(database, start=start, end=end):
         month = date.fromisoformat(row["month"] + "-01")
         months[month] = [row["invoiced"] - row["credited"], row["received"], row["refunded"]]
@@ -119,7 +101,7 @@ def refunds_by_funder(
     answers. This is the other half of the same review: which funder keeps sending
     money back, and how much of the period it was.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = refund_rules.refunds_in_period(database, start=start, end=end)
     return _group_by_funder([(row.funder_reference, row.amount_cents) for row in rows])
 
@@ -132,7 +114,7 @@ def write_offs_by_funder(
     A write-off is a decision, and a funder that keeps appearing here is a contract
     problem rather than a collections one.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = collection_reports.write_offs(database, start=start, end=end)
     return _group_by_funder([(row.funder_reference, row.amount_cents) for row in rows])
 
@@ -147,7 +129,7 @@ def credits_by_reason(
     up by reason, a period of corrections says what keeps going wrong rather than
     which invoices it went wrong on.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = credit_store.between(database, start=start, end=end)
     return money_groups.group_by_reason(
         (row.reason.strip().casefold(), row.amount_cents) for row in rows
@@ -162,7 +144,7 @@ def credits_by_month(
     A month that credits more than the months around it is a month where something
     changed - a new rate, a new client, a funder reading the invoices closely.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = credit_store.between(database, start=start, end=end)
     return money_groups.group_by_month((row.issued_on, row.amount_cents) for row in rows)
 
@@ -176,7 +158,7 @@ def write_offs_by_month(
     than its neighbours is a month where a conversation happened. Read as a list they
     are one at a time; read by month they are a trend.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = collection_reports.write_offs(database, start=start, end=end)
     return money_groups.group_by_month((row.written_off_on, row.amount_cents) for row in rows)
 
@@ -185,7 +167,7 @@ def refunds_by_month(
     database: Database, *, start: date, end: date
 ) -> list[money_groups.MonthTotal]:
     """The money sent back, month by month, on the same rule as the rest."""
-    _check_window(start, end)
+    check_window(start, end)
     rows = refund_rules.refunds_in_period(database, start=start, end=end)
     return money_groups.group_by_month((row.refunded_on, row.amount_cents) for row in rows)
 
@@ -197,7 +179,7 @@ def cash_by_funder(database: Database, *, start: date, end: date) -> list[money_
     went. This answers who paid, which is the version a funder query is answered with
     and the first thing read when a month comes in short.
     """
-    _check_window(start, end)
+    check_window(start, end)
     return [
         money_groups.FunderTotal(
             funder_reference=str(row["funder"]),
@@ -216,7 +198,7 @@ def expected_by_month(
     The weekly forecast is the one to plan a rota around; the monthly one is the one
     to plan a quarter around, and it is the same invoices counted the same way.
     """
-    _check_window(start, end)
+    check_window(start, end)
     rows = cash_rules.due_in_window(
         database, start=start, end=end, funder_reference=funder_reference
     )
@@ -263,7 +245,7 @@ def credits_by_funder(
     A funder whose invoices keep being corrected is a billing problem rather than a
     collections one, and this is the line that says so.
     """
-    _check_window(start, end)
+    check_window(start, end)
     return [
         money_groups.FunderTotal(
             funder_reference=str(row["funder"]),
@@ -283,7 +265,7 @@ def unfunded_by_month(
     plan to change. This says whether it is getting worse, which is the question a
     contract review starts with.
     """
-    _check_window(start, end)
+    check_window(start, end)
     lines = money_groups.unfunded_lines(database, start=start, end=end)
     return money_groups.group_by_month((line.day_on, line.minutes) for line in lines)
 
@@ -346,7 +328,7 @@ def retention_by_month(
     The window is the invoices' own issue dates, so a month that retained more than its
     neighbours is a month of heavier billing rather than a change in the rate.
     """
-    _check_window(start, end)
+    check_window(start, end)
     return money_groups.group_by_month(
         (date.fromisoformat(str(row["issued_on"])), int(str(row["retained_cents"])))
         for row in retention_store.retained_between(database, start=start, end=end)

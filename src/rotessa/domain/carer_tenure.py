@@ -17,7 +17,7 @@ from statistics import median
 
 from rotessa.clock import UTC, day_of
 from rotessa.domain import payroll
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import CarerStatus, VisitState
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -76,11 +76,7 @@ class CarerTenure:
 
 def carer_tenure(database: Database, *, start: date, end: date, zone: tzinfo = UTC) -> CarerTenure:
     """How long each carer has been on the books, and the care they delivered."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     delivered: dict[str, list[Visit]] = {}
     for visit in visit_store.between(
         database, start=start, end=end, states=(VisitState.COMPLETED,)

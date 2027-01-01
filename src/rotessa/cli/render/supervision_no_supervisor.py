@@ -2,37 +2,31 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervision_no_supervisor import SupervisionNoSupervisor
 
 
-def supervision_no_supervisor_text(report: SupervisionNoSupervisor) -> str:
+def supervision_no_supervisor_table(report: SupervisionNoSupervisor) -> ReportTable:
     """The earliest held first."""
-    body = listing(
-        report.rows,
-        "Every supervision names who held it.",
-        ["Carer", "Held", "Kind", "Next due"],
-        lambda row: [
-            row.carer_reference,
-            row.held_on.isoformat(),
-            row.kind,
-            row.next_due_on.isoformat(),
-        ],
-    )
-    return (
-        f"{body}\n  {report.sessions} of {report.held} supervisions name no supervisor "
-        f"({report.share}%)"
-    )
-
-
-def supervision_no_supervisor_csv(report: SupervisionNoSupervisor) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["supervision_id", "carer_reference", "held_on", "kind", "next_due_on"],
-        [
-            [
+    return ReportTable(
+        fields=["supervision_id", "carer_reference", "held_on", "kind", "next_due_on"],
+        rows=[
+            (
                 row.supervision_id,
+                row.carer_reference,
+                row.held_on.isoformat(),
+                row.kind,
+                row.next_due_on.isoformat(),
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Held", "Kind", "Next due"],
+        empty="Every supervision names who held it.",
+        total=(
+            f"{report.sessions} of {report.held} supervisions name no supervisor ({report.share}%)"
+        ),
+        display_rows=[
+            [
                 row.carer_reference,
                 row.held_on.isoformat(),
                 row.kind,

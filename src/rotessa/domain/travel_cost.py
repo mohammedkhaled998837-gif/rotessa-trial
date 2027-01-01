@@ -17,7 +17,7 @@ from datetime import date
 from itertools import pairwise
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
@@ -68,11 +68,7 @@ class TravelCostReport:
 
 def travel_cost(database: Database, *, start: date, end: date) -> TravelCostReport:
     """The minutes between visits in the window, priced at each carer's rate."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     days: dict[tuple[str, date], list[tuple[int, int]]] = {}
     for visit in visit_store.between(database, start=start, end=end, states=WORKED_STATES):
         if visit.carer_id is None:

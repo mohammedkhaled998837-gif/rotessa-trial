@@ -2,37 +2,14 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.invoice_line_over_pause import LineOverPauseReport
 
 
-def invoice_line_over_pause_text(report: LineOverPauseReport) -> str:
+def invoice_line_over_pause_table(report: LineOverPauseReport) -> ReportTable:
     """By invoice."""
-    body = listing(
-        report.rows,
-        "No funded visit falls inside a client pause.",
-        ["Invoice", "Funder", "Client", "Minutes", "Paused from", "To", "Period"],
-        lambda row: [
-            row.number,
-            row.funder_reference,
-            row.client_reference,
-            str(row.minutes),
-            row.starts_on.isoformat(),
-            row.ends_on.isoformat(),
-            f"{row.period_start.isoformat()} to {row.period_end.isoformat()}",
-        ],
-    )
-    return (
-        f"{body}\n  {report.lines} invoice lines worth {report.minutes} minutes across "
-        f"{report.clients} clients include care delivered during a pause"
-    )
-
-
-def invoice_line_over_pause_csv(report: LineOverPauseReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        [
+    return ReportTable(
+        fields=[
             "line_id",
             "number",
             "funder_reference",
@@ -43,17 +20,35 @@ def invoice_line_over_pause_csv(report: LineOverPauseReport) -> str:
             "period_start",
             "period_end",
         ],
-        [
-            [
+        rows=[
+            (
                 row.line_id,
+                row.number,
+                row.funder_reference,
+                row.client_reference,
+                row.minutes,
+                row.starts_on.isoformat(),
+                row.ends_on.isoformat(),
+                row.period_start.isoformat(),
+                row.period_end.isoformat(),
+            )
+            for row in report.rows
+        ],
+        headings=["Invoice", "Funder", "Client", "Minutes", "Paused from", "To", "Period"],
+        empty="No funded visit falls inside a client pause.",
+        total=(
+            f"{report.lines} invoice lines worth {report.minutes} minutes across "
+            f"{report.clients} clients include care delivered during a pause"
+        ),
+        display_rows=[
+            [
                 row.number,
                 row.funder_reference,
                 row.client_reference,
                 str(row.minutes),
                 row.starts_on.isoformat(),
                 row.ends_on.isoformat(),
-                row.period_start.isoformat(),
-                row.period_end.isoformat(),
+                f"{row.period_start.isoformat()} to {row.period_end.isoformat()}",
             ]
             for row in report.rows
         ],

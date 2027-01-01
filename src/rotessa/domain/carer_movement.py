@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, tzinfo
 
 from rotessa.clock import UTC, day_of
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, last_of_month, next_month
 from rotessa.specs.enums import CarerStatus
 from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
@@ -49,18 +49,14 @@ def carer_movement(
     database: Database, *, start: date, end: date, zone: tzinfo = UTC
 ) -> CarerMovement:
     """Who joined in each month of the window and how big the team was at its end."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     carers = carer_store.list_carers(database)
     joined_on = [day_of(carer.created_at, zone=zone) for carer in carers]
     active = sum(1 for carer in carers if carer.status is CarerStatus.ACTIVE)
     rows: list[MovementMonth] = []
     month = start.replace(day=1)
     while month <= end:
-        month_end = _month_end(month)
+        month_end = last_of_month(month)
         rows.append(
             MovementMonth(
                 month_start=month,
@@ -68,18 +64,5 @@ def carer_movement(
                 on_books=sum(1 for day in joined_on if day <= month_end),
             )
         )
-        month = _next_month(month)
+        month = next_month(month)
     return CarerMovement(rows=tuple(rows), active=active, inactive=len(carers) - active)
-
-
-def _month_end(month: date) -> date:
-    """The last day of the month a month start belongs to."""
-    following = _next_month(month)
-    return following.fromordinal(following.toordinal() - 1)
-
-
-def _next_month(month: date) -> date:
-    """The first day of the month after the one given."""
-    if month.month == 12:
-        return date(month.year + 1, 1, 1)
-    return date(month.year, month.month + 1, 1)

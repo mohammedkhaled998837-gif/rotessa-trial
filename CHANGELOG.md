@@ -6,6 +6,23 @@ All notable changes to Rotessa are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.138.0] - 2027-01-01
+
+### Fixed
+
+- An older database missing a table or column now points to `rotessa db migrate`. An empty
+  database still points to `rotessa db init`.
+- `report payroll` shows open pay during the grace period and the day to start chasing it.
+  Only overdue lines affect the exit status and the JSON list.
+
+### Changed
+
+- Coverage reads skills, courses, clearances, leave, weekly patterns and bookings in batches.
+  Absence reports read carer details with the spells.
+- The store now owns the continuity, cover and late start queries. Reports share date checks,
+  calendar months, day counts, command options and table output where the rules agree.
+- A schema test compares the declared values with the checks in the migrated database.
+
 ## [0.137.2] - 2026-12-31
 
 ### Fixed

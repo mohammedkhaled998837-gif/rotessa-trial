@@ -10,17 +10,6 @@ from rotessa.cli.render import payment_before_period_start as view_render
 from rotessa.domain import payment_before_period_start as payment_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the payment before period start report."""
-    parser = common.add_window(
-        actions,
-        "payment-before-period-start",
-        "which payments were received before the period they settle began",
-        handle_payment_before_period_start,
-    )
-    common.add_csv(parser)
-
-
 def handle_payment_before_period_start(ctx: CliContext, args: argparse.Namespace) -> int:
     report = payment_rules.payment_before_period_start(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_payment_before_period_start(ctx: CliContext, args: argparse.Namespace
         else view_render.payment_before_period_start_text(report),
     )
     return 0
+
+
+register = common.report(
+    "payment-before-period-start",
+    "which payments were received before the period they settle began",
+    handle_payment_before_period_start,
+    dates="window",
+)

@@ -10,17 +10,6 @@ from rotessa.cli.render import unassigned_hours as view_render
 from rotessa.domain import unassigned_hours as hours_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the unassigned hours report."""
-    parser = common.add_window(
-        actions,
-        "unassigned-hours",
-        "how many rota hours each month had nobody booked for, and what share of the month",
-        handle_unassigned_hours,
-    )
-    common.add_csv(parser)
-
-
 def handle_unassigned_hours(ctx: CliContext, args: argparse.Namespace) -> int:
     report = hours_rules.unassigned_hours(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_unassigned_hours(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.unassigned_hours_text(report),
     )
     return 0
+
+
+register = common.report(
+    "unassigned-hours",
+    "how many rota hours each month had nobody booked for, and what share of the month",
+    handle_unassigned_hours,
+    dates="window",
+)

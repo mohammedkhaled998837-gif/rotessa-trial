@@ -10,17 +10,6 @@ from rotessa.cli.render import refund_after_write_off as view_render
 from rotessa.domain import refund_after_write_off as refund_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refund after write off report."""
-    parser = common.add_window(
-        actions,
-        "refund-after-write-off",
-        "which refunds were sent on an invoice that was written off",
-        handle_refund_after_write_off,
-    )
-    common.add_csv(parser)
-
-
 def handle_refund_after_write_off(ctx: CliContext, args: argparse.Namespace) -> int:
     report = refund_rules.refund_after_write_off(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_refund_after_write_off(ctx: CliContext, args: argparse.Namespace) -> 
         else view_render.refund_after_write_off_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refund-after-write-off",
+    "which refunds were sent on an invoice that was written off",
+    handle_refund_after_write_off,
+    dates="window",
+)

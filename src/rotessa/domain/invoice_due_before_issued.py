@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import coerce
 from rotessa.store.database import Database
@@ -55,11 +55,7 @@ def invoice_due_before_issued(
     database: Database, *, start: date, end: date
 ) -> InvoiceDueBeforeIssuedReport:
     """Which invoices in the window fell due before they were issued."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         InvoiceDueBeforeIssued(
             invoice_reference=str(row["number"]),

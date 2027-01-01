@@ -25,16 +25,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 def handle_training_due(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = due_rules.training_due(ctx.database, as_of=as_of, horizon_days=args.horizon_days)
-    ctx.emit(
-        [
-            {
-                "carer_reference": row.carer_reference,
-                "course": row.course,
-                "expires_on": row.expires_on.isoformat(),
-                "days_left": row.days_left,
-            }
-            for row in report.rows
-        ],
-        view_render.training_due_csv(report) if args.csv else view_render.training_due_text(report),
-    )
+    common.emit_table(ctx, args, view_render.training_due_table(report))
     return 0

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.specs.enums import VisitState
 from rotessa.store import carers as carer_store
@@ -74,11 +74,7 @@ class CarerReliabilityReport:
 
 def carer_reliability(database: Database, *, start: date, end: date) -> CarerReliabilityReport:
     """Each carer's visits and misses in the window, priced at what the care was worth."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[Visit]] = {}
     for visit in visit_store.between(database, start=start, end=end, states=EXPECTED_STATES):
         if visit.carer_id is None:

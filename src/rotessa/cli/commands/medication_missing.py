@@ -10,17 +10,6 @@ from rotessa.cli.render import medication_missing as view_render
 from rotessa.domain import medication_missing as missing_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the medication missing report."""
-    parser = common.add_window(
-        actions,
-        "medication-missing",
-        "which clients had doses due that nobody recorded",
-        handle_medication_missing,
-    )
-    common.add_csv(parser)
-
-
 def handle_medication_missing(ctx: CliContext, args: argparse.Namespace) -> int:
     report = missing_rules.medication_missing(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_medication_missing(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.medication_missing_text(report),
     )
     return 0
+
+
+register = common.report(
+    "medication-missing",
+    "which clients had doses due that nobody recorded",
+    handle_medication_missing,
+    dates="window",
+)

@@ -10,17 +10,6 @@ from rotessa.cli.render import visit_after_contract as view_render
 from rotessa.domain import visit_after_contract as after_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the visits after a contract ended report."""
-    parser = common.add_window(
-        actions,
-        "visit-after-contract",
-        "visits dated after the contract that funds them ended",
-        handle_visit_after_contract,
-    )
-    common.add_csv(parser)
-
-
 def handle_visit_after_contract(ctx: CliContext, args: argparse.Namespace) -> int:
     report = after_rules.visits_after_contract(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -42,3 +31,11 @@ def handle_visit_after_contract(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.visit_after_contract_text(report),
     )
     return 0
+
+
+register = common.report(
+    "visit-after-contract",
+    "visits dated after the contract that funds them ended",
+    handle_visit_after_contract,
+    dates="window",
+)

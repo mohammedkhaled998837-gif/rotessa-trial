@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.specs.enums import TrainingCourse
 from rotessa.store import trainings as training_store
 from rotessa.store.database import Database
@@ -50,40 +50,19 @@ class TrainingExpiry:
         return sum(month.courses for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def training_expiry(database: Database, *, start: date, end: date) -> TrainingExpiry:
     """Which courses run out in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     records: Sequence[Training] = training_store.between(
         database, start=start - timedelta(days=366), end=end
     )
 
     months: list[TrainingMonth] = []
-    for month in _span(start, end):
+    for month in month_starts(start, end):
         in_month = [
             record
             for record in records
-            if record.expires_on is not None and _month_start(record.expires_on) == month
+            if record.expires_on is not None and month_start(record.expires_on) == month
         ]
         counts: dict[TrainingCourse, int] = {}
         for record in in_month:

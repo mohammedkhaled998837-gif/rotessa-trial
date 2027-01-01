@@ -10,17 +10,6 @@ from rotessa.cli.render import appraisal_lapsed as view_render
 from rotessa.domain import appraisal_lapsed as appraisal_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the appraisal lapsed report."""
-    parser = actions.add_parser(
-        "appraisal-lapsed", help="which carers are past an appraisal, or never had one"
-    )
-    parser.add_argument("--as-of", type=common.iso_date)
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_appraisal_lapsed)
-
-
 def handle_appraisal_lapsed(ctx: CliContext, args: argparse.Namespace) -> int:
     as_of = args.as_of or ctx.clock.today()
     report = appraisal_rules.appraisal_lapsed(ctx.database, as_of=as_of)
@@ -41,3 +30,11 @@ def handle_appraisal_lapsed(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.appraisal_lapsed_text(report),
     )
     return 0
+
+
+register = common.report(
+    "appraisal-lapsed",
+    "which carers are past an appraisal, or never had one",
+    handle_appraisal_lapsed,
+    dates="as-of",
+)

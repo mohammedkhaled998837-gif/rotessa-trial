@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -53,11 +53,7 @@ class VisitDuringAbsence:
 
 def visit_during_absence(database: Database, *, start: date, end: date) -> VisitDuringAbsence:
     """Which visits are booked to a carer who was away that day."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
     absences: Sequence[Absence] = absence_store.between(database, start=start, end=end)
 

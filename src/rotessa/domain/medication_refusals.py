@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import MedOutcome
 from rotessa.store import medication as medication_store
 from rotessa.store import parties as party_store
@@ -56,11 +56,7 @@ class MedicationRefusals:
 
 def medication_refusals(database: Database, *, start: date, end: date) -> MedicationRefusals:
     """How often each client refused a dose in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[int]] = {}
     for event in medication_store.events_between(database, start=start, end=end):
         running = counted.setdefault(event.client_id, [0, 0, 0])

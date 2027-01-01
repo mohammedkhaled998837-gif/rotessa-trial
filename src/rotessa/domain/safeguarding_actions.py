@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import incidents as incident_store
 from rotessa.store.database import Database
 from rotessa.store.records import Incident, IncidentAction
@@ -55,23 +55,6 @@ class SafeguardingActions:
         return sum(month.late for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def _actions(
     database: Database, incidents: list[Incident]
 ) -> list[tuple[Incident, IncidentAction]]:
@@ -85,21 +68,17 @@ def _actions(
 
 def safeguarding_actions(database: Database, *, start: date, end: date) -> SafeguardingActions:
     """How many of each month's promised actions were done, and how many were late."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     incidents = incident_store.between(database, start=start, end=end)
     pairs = _actions(database, incidents)
 
     months: list[SafeguardingMonth] = []
-    for month in _span(start, end):
+    for month in month_starts(start, end):
         in_month = [
-            incident for incident in incidents if _month_start(incident.occurred_on) == month
+            incident for incident in incidents if month_start(incident.occurred_on) == month
         ]
         carried = [
-            action for incident, action in pairs if _month_start(incident.occurred_on) == month
+            action for incident, action in pairs if month_start(incident.occurred_on) == month
         ]
         done = [action for action in carried if action.done_on is not None]
         late = [

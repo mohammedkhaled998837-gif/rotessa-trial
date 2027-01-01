@@ -10,17 +10,6 @@ from rotessa.cli.render import cancellation_hours as view_render
 from rotessa.domain import cancellation_hours as hours_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the cancellation hours report."""
-    parser = common.add_window(
-        actions,
-        "cancellation-hours",
-        "how many visit hours each month lost to cancellation, and how much of the rota that was",
-        handle_cancellation_hours,
-    )
-    common.add_csv(parser)
-
-
 def handle_cancellation_hours(ctx: CliContext, args: argparse.Namespace) -> int:
     report = hours_rules.cancellation_hours(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_cancellation_hours(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.cancellation_hours_text(report),
     )
     return 0
+
+
+register = common.report(
+    "cancellation-hours",
+    "how many visit hours each month lost to cancellation, and how much of the rota that was",
+    handle_cancellation_hours,
+    dates="window",
+)

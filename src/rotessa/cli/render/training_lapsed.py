@@ -2,40 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.training_lapsed import TrainingLapsed
 
 
-def training_lapsed_text(report: TrainingLapsed) -> str:
+def training_lapsed_table(report: TrainingLapsed) -> ReportTable:
     """Every lapsed course, the longest lapsed first."""
-    body = listing(
-        report.rows,
-        "No carer course has run out as of that day.",
-        ["Carer", "Course", "Ran out", "Lapsed"],
-        lambda row: [
-            row.carer_reference,
-            row.course,
-            row.expired_on.isoformat(),
-            f"{row.lapsed_days}d",
+    return ReportTable(
+        fields=["carer_reference", "course", "expired_on", "lapsed_days"],
+        rows=[
+            (
+                row.carer_reference,
+                row.course,
+                row.expired_on.isoformat(),
+                row.lapsed_days,
+            )
+            for row in report.rows
         ],
-    )
-    return (
-        f"{body}\n  {report.courses} courses have run out for {report.carers} carers as of "
-        f"{report.as_of.isoformat()}, the longest by {report.longest_days} days"
-    )
-
-
-def training_lapsed_csv(report: TrainingLapsed) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "course", "expired_on", "lapsed_days"],
-        [
+        headings=["Carer", "Course", "Ran out", "Lapsed"],
+        empty="No carer course has run out as of that day.",
+        total=(
+            f"{report.courses} courses have run out for {report.carers} carers as of "
+            f"{report.as_of.isoformat()}, the longest by {report.longest_days} days"
+        ),
+        display_rows=[
             [
                 row.carer_reference,
                 row.course,
                 row.expired_on.isoformat(),
-                str(row.lapsed_days),
+                f"{row.lapsed_days}d",
             ]
             for row in report.rows
         ],

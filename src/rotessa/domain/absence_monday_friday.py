@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import absences as absence_store
 from rotessa.store import carers as carer_store
 from rotessa.store.database import Database
@@ -59,11 +59,7 @@ class AbsenceMondayFriday:
 
 def absence_monday_friday(database: Database, *, start: date, end: date) -> AbsenceMondayFriday:
     """Which absences in the window start on a Monday or end on a Friday."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     absences = absence_store.between(database, start=start, end=end)
     rows: list[BracketedAbsence] = []
     for absence in absences:

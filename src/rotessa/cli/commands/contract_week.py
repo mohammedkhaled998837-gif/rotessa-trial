@@ -23,20 +23,5 @@ def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
 
 def handle_contract_week(ctx: CliContext, args: argparse.Namespace) -> int:
     report = week_rules.contract_week(ctx.database, week_start=args.week)
-    ctx.emit(
-        [
-            {
-                "funder_reference": row.funder_reference,
-                "funder_name": row.funder_name,
-                "week_start": report.week_start.isoformat(),
-                "minimum_minutes": row.minimum_minutes,
-                "delivered_minutes": row.delivered_minutes,
-                "shortfall_minutes": row.shortfall_minutes,
-            }
-            for row in report.rows
-        ],
-        view_render.contract_week_csv(report)
-        if args.csv
-        else view_render.contract_week_text(report),
-    )
+    common.emit_table(ctx, args, view_render.contract_week_table(report))
     return 0

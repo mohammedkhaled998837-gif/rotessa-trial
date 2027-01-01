@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -54,11 +54,7 @@ class PayRunTrend:
 
 def pay_run_trend(database: Database, *, start: date, end: date) -> PayRunTrend:
     """How many pay runs each month held and what they came to."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[date, list[int]] = {}
     carers: dict[date, set[str]] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):

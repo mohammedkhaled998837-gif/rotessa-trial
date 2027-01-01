@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import carers as carer_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
@@ -54,11 +54,7 @@ class PayConcentration:
 
 def pay_concentration(database: Database, *, start: date, end: date) -> PayConcentration:
     """The pay of each carer in the window, the largest first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     counted: dict[str, list[int]] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
         entry = counted.setdefault(line.carer_id, [0, 0, 0])

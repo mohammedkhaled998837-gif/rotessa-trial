@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.specs.enums import CarerStatus
 from rotessa.store import carers as carer_store
 from rotessa.store import visits as visit_store
@@ -51,11 +51,7 @@ class CarerIdle:
 
 def carer_idle(database: Database, *, start: date, end: date) -> CarerIdle:
     """Which active carers had no visit in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     active = carer_store.list_carers(database, status=CarerStatus.ACTIVE)
     visits: Sequence[Visit] = visit_store.between(database, start=start, end=end)
     worked = {visit.carer_id for visit in visits if visit.carer_id is not None}

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import care as care_store
 from rotessa.store import net_billing
 from rotessa.store import parties as party_store
@@ -50,11 +50,7 @@ class FunderMarginTrend:
 
 def funder_margin_trend(database: Database, *, start: date, end: date) -> FunderMarginTrend:
     """What each contract made in each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     billed: dict[tuple[str, date], int] = {}
     for month, funder, amount in net_billing.net_by_funder_month(
         database, start=start, end=end, by_care=True

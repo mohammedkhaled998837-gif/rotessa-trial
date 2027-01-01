@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.day_rates import DayRates
+from rotessa.domain.timeframe import check_window
 from rotessa.domain.unfunded_cost import unfunded_minutes
-from rotessa.errors import InputError
 from rotessa.store import care as care_store
 from rotessa.store.database import Database
 
@@ -60,11 +60,7 @@ class TaskMargins:
 
 def task_margins(database: Database, *, start: date, end: date) -> TaskMargins:
     """What each kind of care earned over its pay in the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rates = DayRates(database)
     counted: dict[str, list[int]] = {}
     for movement in care_store.care_movements(database, start=start, end=end):

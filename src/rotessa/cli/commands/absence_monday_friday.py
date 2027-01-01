@@ -10,17 +10,6 @@ from rotessa.cli.render import absence_monday_friday as view_render
 from rotessa.domain import absence_monday_friday as shape_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the absence monday friday report."""
-    parser = common.add_window(
-        actions,
-        "absence-monday-friday",
-        "which absences start on a Monday or end on a Friday",
-        handle_absence_monday_friday,
-    )
-    common.add_csv(parser)
-
-
 def handle_absence_monday_friday(ctx: CliContext, args: argparse.Namespace) -> int:
     report = shape_rules.absence_monday_friday(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_absence_monday_friday(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.absence_monday_friday_text(report),
     )
     return 0
+
+
+register = common.report(
+    "absence-monday-friday",
+    "which absences start on a Monday or end on a Friday",
+    handle_absence_monday_friday,
+    dates="window",
+)

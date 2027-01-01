@@ -10,17 +10,6 @@ from rotessa.cli.render import pay_line_period_overlap as view_render
 from rotessa.domain import pay_line_period_overlap as period_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the pay line period overlap report."""
-    parser = actions.add_parser(
-        "pay-line-period-overlap",
-        help="which live pay lines for one carer pay overlapping days",
-    )
-    common.add_json(parser)
-    common.add_csv(parser)
-    parser.set_defaults(handler=handle_pay_line_period_overlap)
-
-
 def handle_pay_line_period_overlap(ctx: CliContext, args: argparse.Namespace) -> int:
     report = period_rules.pay_line_period_overlap(ctx.database)
     ctx.emit(
@@ -40,3 +29,10 @@ def handle_pay_line_period_overlap(ctx: CliContext, args: argparse.Namespace) ->
         else view_render.pay_line_period_overlap_text(report),
     )
     return 0
+
+
+register = common.report(
+    "pay-line-period-overlap",
+    "which live pay lines for one carer pay overlapping days",
+    handle_pay_line_period_overlap,
+)

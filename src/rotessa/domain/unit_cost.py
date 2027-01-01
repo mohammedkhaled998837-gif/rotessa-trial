@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, next_month
 from rotessa.store import care as care_store
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
@@ -49,29 +49,11 @@ class UnitCost:
         return (self.cost_cents * 60) // self.delivered_minutes
 
 
-def _check_window(start: date, end: date) -> None:
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
-
-
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _next_month(day: date) -> date:
-    if day.month == 12:
-        return date(day.year + 1, 1, 1)
-    return date(day.year, day.month + 1, 1)
-
-
 def _minutes_delivered(database: Database, *, start: date, end: date) -> dict[date, int]:
     """The minutes of care actually delivered, by the month of the visit."""
     delivered: dict[date, int] = {}
     for movement in care_store.care_movements(database, start=start, end=end):
-        month = _month_start(movement.day_on)
+        month = month_start(movement.day_on)
         delivered[month] = delivered.get(month, 0) + movement.minutes
     return delivered
 
@@ -80,14 +62,14 @@ def _pay(database: Database, *, start: date, end: date) -> dict[date, int]:
     """What the pay runs cost, by the month of the period they cover."""
     cost: dict[date, int] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end):
-        month = _month_start(line.day_on)
+        month = month_start(line.day_on)
         cost[month] = cost.get(month, 0) + line.amount_cents
     return cost
 
 
 def unit_cost(database: Database, *, start: date, end: date) -> UnitCost:
     """The window's pay over the care it delivered, as one figure."""
-    _check_window(start, end)
+    check_window(start, end)
     cost = _pay(database, start=start, end=end)
     delivered = _minutes_delivered(database, start=start, end=end)
     return UnitCost(
@@ -103,11 +85,11 @@ def unit_cost_by_month(database: Database, *, start: date, end: date) -> list[Un
     paid for care it did not deliver, and a month that disappears from the trend is the
     one somebody has to explain.
     """
-    _check_window(start, end)
+    check_window(start, end)
     cost = _pay(database, start=start, end=end)
     delivered = _minutes_delivered(database, start=start, end=end)
     months: list[UnitCostMonth] = []
-    first = _month_start(start)
+    first = month_start(start)
     while first <= end:
         months.append(
             UnitCostMonth(
@@ -116,5 +98,5 @@ def unit_cost_by_month(database: Database, *, start: date, end: date) -> list[Un
                 delivered_minutes=delivered.get(first, 0),
             )
         )
-        first = _next_month(first)
+        first = next_month(first)
     return months

@@ -10,17 +10,6 @@ from rotessa.cli.render import supervision_carer_gap as view_render
 from rotessa.domain import supervision_carer_gap as gap_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the supervision carer gap report."""
-    parser = common.add_window(
-        actions,
-        "supervision-carer-gap",
-        "how long each carer waited between supervisions, named per carer",
-        handle_supervision_carer_gap,
-    )
-    common.add_csv(parser)
-
-
 def handle_supervision_carer_gap(ctx: CliContext, args: argparse.Namespace) -> int:
     report = gap_rules.supervision_carer_gap(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -39,3 +28,11 @@ def handle_supervision_carer_gap(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.supervision_carer_gap_text(report),
     )
     return 0
+
+
+register = common.report(
+    "supervision-carer-gap",
+    "how long each carer waited between supervisions, named per carer",
+    handle_supervision_carer_gap,
+    dates="window",
+)

@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import payments as payment_store
 from rotessa.store.database import Database
 
@@ -51,11 +51,7 @@ class FunderCashTrend:
 
 def funder_cash_trend(database: Database, *, start: date, end: date) -> FunderCashTrend:
     """The receipts in the window, month by month, each month's largest funder first."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     return FunderCashTrend(
         rows=tuple(
             FunderCashMonth(month_start=month, funder_reference=funder, amount_cents=amount)

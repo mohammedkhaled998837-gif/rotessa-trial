@@ -26,19 +26,5 @@ def handle_complaint_late(ctx: CliContext, args: argparse.Namespace) -> int:
     report = late_rules.complaint_late(
         ctx.database, start=args.start, end=args.end, target_days=args.target_days
     )
-    ctx.emit(
-        [
-            {
-                "reference": row.reference,
-                "received_on": row.received_on.isoformat(),
-                "answered_on": row.answered_on.isoformat(),
-                "days_taken": row.days_taken,
-                "days_over": row.days_over,
-            }
-            for row in report.rows
-        ],
-        view_render.complaint_late_csv(report)
-        if args.csv
-        else view_render.complaint_late_text(report),
-    )
+    common.emit_table(ctx, args, view_render.complaint_late_table(report))
     return 0

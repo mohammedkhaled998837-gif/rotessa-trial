@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain.pay_mix import pay_mix
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.money import round_half_away
 from rotessa.store.database import Database
 
@@ -75,11 +75,7 @@ class BankPremium:
 
 def bank_premium(database: Database, *, start: date, end: date) -> BankPremium:
     """What a bank hour cost over an employed one, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     mix = pay_mix(database, start=start, end=end)
     return BankPremium(
         months=tuple(

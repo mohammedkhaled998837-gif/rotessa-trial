@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import instalments as instalment_store
 from rotessa.store.database import Database
 from rotessa.store.records import Instalment
@@ -48,35 +48,14 @@ class InstalmentDue:
         return sum(month.amount_cents for month in self.months)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def instalment_due(database: Database, *, start: date, end: date) -> InstalmentDue:
     """What the schedules put down for each month of the window."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     parts: Sequence[Instalment] = instalment_store.due_between(database, start=start, end=end)
 
     months: list[InstalmentMonth] = []
-    for month in _span(start, end):
-        in_month = [part for part in parts if _month_start(part.due_on) == month]
+    for month in month_starts(start, end):
+        in_month = [part for part in parts if month_start(part.due_on) == month]
         months.append(
             InstalmentMonth(
                 month_start=month,

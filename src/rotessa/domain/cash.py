@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import billing as billing_store
 from rotessa.store import billing_reports
 from rotessa.store import payments as payment_store
@@ -54,11 +54,7 @@ def cash_flow(database: Database, *, start: date, end: date) -> list[CashWeek]:
     Weeks with nothing in them are kept: a gap in a cash report is a fact, and a
     week that disappears from the table is a week somebody has to explain.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     weeks: dict[date, list[int]] = {}
     first = _week_start(start)
     while first <= end:
@@ -122,11 +118,7 @@ def expected_in_window(
     empty weeks: a week that disappears from a forecast is a week somebody plans
     around and then has to explain.
     """
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     weeks: dict[date, list[int]] = {}
     first = _week_start(start)
     while first <= end:

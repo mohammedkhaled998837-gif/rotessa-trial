@@ -10,17 +10,6 @@ from rotessa.cli.render import refund_before_payment as view_render
 from rotessa.domain import refund_before_payment as refund_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refund before payment report."""
-    parser = common.add_window(
-        actions,
-        "refund-before-payment",
-        "which refunds went back before the invoice took any money",
-        handle_refund_before_payment,
-    )
-    common.add_csv(parser)
-
-
 def handle_refund_before_payment(ctx: CliContext, args: argparse.Namespace) -> int:
     report = refund_rules.refund_before_payment(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_refund_before_payment(ctx: CliContext, args: argparse.Namespace) -> i
         else view_render.refund_before_payment_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refund-before-payment",
+    "which refunds went back before the invoice took any money",
+    handle_refund_before_payment,
+    dates="window",
+)

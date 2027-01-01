@@ -2,43 +2,29 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.supervision_same_day import SupervisionSameDayReport
 
 
-def supervision_same_day_text(report: SupervisionSameDayReport) -> str:
+def supervision_same_day_table(report: SupervisionSameDayReport) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "No carer is supervised twice on one day.",
-        ["Carer", "Day", "Sessions", "Kinds", "Supervisors"],
-        lambda row: [
-            row.carer_reference,
-            row.held_on.isoformat(),
-            str(row.sessions),
-            row.kinds,
-            row.supervisors,
-        ],
-    )
-    return (
-        f"{body}\n  {report.days} carer-days carry more than one supervision, "
-        f"{report.extra_sessions} sessions more than there should be, across {report.carers} carers"
-    )
-
-
-def supervision_same_day_csv(report: SupervisionSameDayReport) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["carer_reference", "held_on", "sessions", "kinds", "supervisors"],
-        [
-            [
+    return ReportTable(
+        fields=["carer_reference", "held_on", "sessions", "kinds", "supervisors"],
+        rows=[
+            (
                 row.carer_reference,
                 row.held_on.isoformat(),
-                str(row.sessions),
+                row.sessions,
                 row.kinds,
                 row.supervisors,
-            ]
+            )
             for row in report.rows
         ],
+        headings=["Carer", "Day", "Sessions", "Kinds", "Supervisors"],
+        empty="No carer is supervised twice on one day.",
+        total=(
+            f"{report.days} carer-days carry more than one supervision, "
+            f"{report.extra_sessions} sessions more than there should be, across "
+            f"{report.carers} carers"
+        ),
     )

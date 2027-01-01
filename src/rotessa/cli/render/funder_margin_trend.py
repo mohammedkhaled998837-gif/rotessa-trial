@@ -2,39 +2,35 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, money
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import money
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.funder_margin_trend import FunderMarginTrend
 
 
-def funder_margin_trend_text(report: FunderMarginTrend) -> str:
+def funder_margin_trend_table(report: FunderMarginTrend) -> ReportTable:
     """Each contract's months, the contract's own months read together."""
-    body = listing(
-        report.rows,
-        "No contract had money in the window.",
-        ["Contract", "Month", "Billed", "Pay", "Left"],
-        lambda row: [
-            row.funder_reference,
-            row.month_start.isoformat()[:7],
-            money(row.billed_cents),
-            money(row.pay_cents),
-            money(row.margin_cents),
+    return ReportTable(
+        fields=["funder_reference", "month", "billed_cents", "pay_cents", "margin_cents"],
+        rows=[
+            (
+                row.funder_reference,
+                row.month_start.isoformat()[:7],
+                row.billed_cents,
+                row.pay_cents,
+                row.margin_cents,
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {money(report.margin_cents)} left across {report.funders} contracts"
-
-
-def funder_margin_trend_csv(report: FunderMarginTrend) -> str:
-    """The same rows as a file, one contract and month each."""
-    return csv_text(
-        ["funder_reference", "month", "billed_cents", "pay_cents", "margin_cents"],
-        [
+        headings=["Contract", "Month", "Billed", "Pay", "Left"],
+        empty="No contract had money in the window.",
+        total=(f"{money(report.margin_cents)} left across {report.funders} contracts"),
+        display_rows=[
             [
                 row.funder_reference,
                 row.month_start.isoformat()[:7],
-                str(row.billed_cents),
-                str(row.pay_cents),
-                str(row.margin_cents),
+                money(row.billed_cents),
+                money(row.pay_cents),
+                money(row.margin_cents),
             ]
             for row in report.rows
         ],

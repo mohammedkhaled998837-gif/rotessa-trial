@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -65,11 +65,7 @@ class PayLag:
 
 def pay_lag(database: Database, *, start: date, end: date) -> PayLag:
     """The days between a period ending and the pay run leaving the account."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     months: list[PayLagMonth] = []
     counted: dict[date, list[int]] = {}
     for line in pay_line_store.pay_movements(database, start=start, end=end, include_payments=True):
@@ -79,13 +75,7 @@ def pay_lag(database: Database, *, start: date, end: date) -> PayLag:
         elif line.kind == "payment":
             entry[1] += 1
             entry[2] += (line.day_on - line.period_end).days
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         runs, paid, days = counted.get(first, [0, 0, 0])
         months.append(PayLagMonth(month_start=first, runs=runs, paid=paid, days_total=days))
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
-        )
     return PayLag(months=tuple(months))

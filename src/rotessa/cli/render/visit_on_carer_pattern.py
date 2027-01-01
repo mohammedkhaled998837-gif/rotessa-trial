@@ -2,38 +2,33 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.visit_on_carer_pattern import VisitOnCarerPattern
 
 
-def visit_on_carer_pattern_text(report: VisitOnCarerPattern) -> str:
+def visit_on_carer_pattern_table(report: VisitOnCarerPattern) -> ReportTable:
     """The earliest first."""
-    body = listing(
-        report.rows,
-        "No visit is booked on a day its carer never works.",
-        ["Carer", "Client", "Day", "Weekday", "Why not"],
-        lambda row: [
-            row.carer_reference,
-            row.client_reference,
-            row.visit_date.isoformat(),
-            row.weekday,
-            row.note,
-        ],
-    )
-    return (
-        f"{body}\n  {report.visits} visits are booked on days their carer never works, across "
-        f"{report.carers} carers"
-    )
-
-
-def visit_on_carer_pattern_csv(report: VisitOnCarerPattern) -> str:
-    """The same rows as a file."""
-    return csv_text(
-        ["visit_id", "carer_reference", "client_reference", "visit_date", "weekday", "note"],
-        [
-            [
+    return ReportTable(
+        fields=["visit_id", "carer_reference", "client_reference", "visit_date", "weekday", "note"],
+        rows=[
+            (
                 row.visit_id,
+                row.carer_reference,
+                row.client_reference,
+                row.visit_date.isoformat(),
+                row.weekday,
+                row.note,
+            )
+            for row in report.rows
+        ],
+        headings=["Carer", "Client", "Day", "Weekday", "Why not"],
+        empty="No visit is booked on a day its carer never works.",
+        total=(
+            f"{report.visits} visits are booked on days their carer never works, across "
+            f"{report.carers} carers"
+        ),
+        display_rows=[
+            [
                 row.carer_reference,
                 row.client_reference,
                 row.visit_date.isoformat(),

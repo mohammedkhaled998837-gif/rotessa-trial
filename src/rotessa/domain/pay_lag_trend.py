@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_start, month_starts
 from rotessa.store import pay_lines as pay_line_store
 from rotessa.store.database import Database
 
@@ -54,35 +54,14 @@ class PayLagTrend:
         return max((month.longest_wait for month in self.months), default=0)
 
 
-def _month_start(day: date) -> date:
-    return day.replace(day=1)
-
-
-def _span(start: date, end: date) -> tuple[date, ...]:
-    months: list[date] = []
-    cursor = _month_start(start)
-    while cursor <= end:
-        months.append(cursor)
-        cursor = (
-            date(cursor.year + 1, 1, 1)
-            if cursor.month == 12
-            else date(cursor.year, cursor.month + 1, 1)
-        )
-    return tuple(months)
-
-
 def pay_lag_trend(database: Database, *, start: date, end: date) -> PayLagTrend:
     """How long each month's carers waited for their money."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     lines = pay_line_store.pay_movements(database, start=start, end=end, include_payments=True)
 
     months: list[PayLagMonth] = []
-    for month in _span(start, end):
-        in_month = [line for line in lines if _month_start(line.day_on) == month]
+    for month in month_starts(start, end):
+        in_month = [line for line in lines if month_start(line.day_on) == month]
         paid = [line for line in in_month if line.kind == "payment"]
         waits = [(line.day_on - line.period_end).days for line in paid]
         runs = sum(line.kind == "run" for line in in_month)

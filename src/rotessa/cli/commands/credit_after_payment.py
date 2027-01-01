@@ -10,17 +10,6 @@ from rotessa.cli.render import credit_after_payment as view_render
 from rotessa.domain import credit_after_payment as credit_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the credit after payment report."""
-    parser = common.add_window(
-        actions,
-        "credit-after-payment",
-        "which credits were issued on an invoice already paid in full",
-        handle_credit_after_payment,
-    )
-    common.add_csv(parser)
-
-
 def handle_credit_after_payment(ctx: CliContext, args: argparse.Namespace) -> int:
     report = credit_rules.credit_after_payment(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -41,3 +30,11 @@ def handle_credit_after_payment(ctx: CliContext, args: argparse.Namespace) -> in
         else view_render.credit_after_payment_text(report),
     )
     return 0
+
+
+register = common.report(
+    "credit-after-payment",
+    "which credits were issued on an invoice already paid in full",
+    handle_credit_after_payment,
+    dates="window",
+)

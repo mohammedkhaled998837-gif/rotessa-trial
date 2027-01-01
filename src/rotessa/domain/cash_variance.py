@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from rotessa.domain import money_views
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window, month_starts
 from rotessa.store.database import Database
 
 
@@ -63,11 +63,7 @@ class CashVariance:
 
 def cash_variance(database: Database, *, start: date, end: date) -> CashVariance:
     """Receipts against what was still owed, month by month."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     still_due = {
         row.month_start: row.amount_cents
         for row in money_views.expected_by_month(database, start=start, end=end)
@@ -77,18 +73,12 @@ def cash_variance(database: Database, *, start: date, end: date) -> CashVariance
         for row in money_views.cash_by_month(database, start=start, end=end)
     }
     months: list[VarianceMonth] = []
-    first = start.replace(day=1)
-    while first <= end:
+    for first in month_starts(start, end):
         months.append(
             VarianceMonth(
                 month_start=first,
                 still_due_cents=still_due.get(first, 0),
                 received_cents=received.get(first, 0),
             )
-        )
-        first = (
-            date(first.year + 1, 1, 1)
-            if first.month == 12
-            else date(first.year, first.month + 1, 1)
         )
     return CashVariance(months=tuple(months))

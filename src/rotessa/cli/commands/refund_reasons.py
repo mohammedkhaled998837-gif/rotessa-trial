@@ -10,17 +10,6 @@ from rotessa.cli.render import refund_reasons as view_render
 from rotessa.domain import refund_reasons as reason_rules
 
 
-def register(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the refund reasons report."""
-    parser = common.add_window(
-        actions,
-        "refund-reasons",
-        "what was sent back to funders, by the reason written down, month by month",
-        handle_refund_reasons,
-    )
-    common.add_csv(parser)
-
-
 def handle_refund_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
     report = reason_rules.refund_reasons(ctx.database, start=args.start, end=args.end)
     ctx.emit(
@@ -40,3 +29,11 @@ def handle_refund_reasons(ctx: CliContext, args: argparse.Namespace) -> int:
         else view_render.refund_reasons_text(report),
     )
     return 0
+
+
+register = common.report(
+    "refund-reasons",
+    "what was sent back to funders, by the reason written down, month by month",
+    handle_refund_reasons,
+    dates="window",
+)

@@ -2,32 +2,32 @@
 
 from __future__ import annotations
 
-from rotessa.cli.render.base import listing, percent
-from rotessa.cli.render.collection import csv_text
+from rotessa.cli.render.base import percent
+from rotessa.cli.render.report_table import ReportTable
 from rotessa.domain.medication_outcomes import MedicationOutcomes
 
 
-def medication_outcomes_text(report: MedicationOutcomes) -> str:
+def medication_outcomes_table(report: MedicationOutcomes) -> ReportTable:
     """Each outcome, the doses it covers and its share."""
-    body = listing(
-        report.rows,
-        "No doses were recorded in the window.",
-        ["Outcome", "Doses", "Share"],
-        lambda row: [
-            row.outcome,
-            str(row.doses),
-            percent(row.share_bp(total=report.doses)),
+    return ReportTable(
+        fields=["outcome", "doses", "share_bp"],
+        rows=[
+            (
+                row.outcome,
+                row.doses,
+                row.share_bp(total=report.doses),
+            )
+            for row in report.rows
         ],
-    )
-    return f"{body}\n  {report.doses} doses recorded in the window"
-
-
-def medication_outcomes_csv(report: MedicationOutcomes) -> str:
-    """The same rows as a file, one outcome each."""
-    return csv_text(
-        ["outcome", "doses", "share_bp"],
-        [
-            [row.outcome, str(row.doses), str(row.share_bp(total=report.doses))]
+        headings=["Outcome", "Doses", "Share"],
+        empty="No doses were recorded in the window.",
+        total=(f"{report.doses} doses recorded in the window"),
+        display_rows=[
+            [
+                row.outcome,
+                str(row.doses),
+                percent(row.share_bp(total=report.doses)),
+            ]
             for row in report.rows
         ],
     )

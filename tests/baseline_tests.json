@@ -44,6 +44,7 @@
     "test_carer_no_pattern.py": 5,
     "test_carer_no_skill.py": 4,
     "test_carer_overtime.py": 5,
+    "test_carer_queries.py": 1,
     "test_carer_reliability.py": 7,
     "test_carer_tasks.py": 6,
     "test_carer_tenure.py": 8,
@@ -128,6 +129,7 @@
     "test_credit_trend.py": 6,
     "test_credits.py": 8,
     "test_database.py": 14,
+    "test_database_guidance.py": 2,
     "test_database_permissions.py": 4,
     "test_debt_movement.py": 19,
     "test_dependencies.py": 2,
@@ -302,6 +304,7 @@
     "test_payment_on_void_invoice.py": 5,
     "test_payment_over_invoice.py": 5,
     "test_payroll.py": 9,
+    "test_payroll_notice.py": 1,
     "test_peep.py": 8,
     "test_peep_no_contact.py": 5,
     "test_peep_no_exits.py": 5,
@@ -358,6 +361,7 @@
     "test_rota_unpublished.py": 6,
     "test_round_size.py": 6,
     "test_safeguarding_actions.py": 5,
+    "test_schema_enums.py": 1,
     "test_service.py": 8,
     "test_settings_consumed.py": 9,
     "test_shared_week.py": 1,
@@ -457,5 +461,5 @@
     "test_write_off_trend.py": 5,
     "test_write_offs.py": 18
   },
-  "total": 2952
+  "total": 2957
 }

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from rotessa.errors import InputError
+from rotessa.domain.timeframe import check_window
 from rotessa.store import parties as client_store
 from rotessa.store import visits as visit_store
 from rotessa.store.database import Database
@@ -52,11 +52,7 @@ class VisitDuplicate:
 
 def visit_duplicate(database: Database, *, start: date, end: date) -> VisitDuplicate:
     """Which client-day-windows more than one live visit claims."""
-    if end < start:
-        raise InputError(
-            "the window ends before it starts",
-            context={"field": "to", "value": end.isoformat()},
-        )
+    check_window(start, end)
     rows = [
         RepeatedVisit(
             client_reference=client_store.get_client(database, str(row["client"])).reference,
